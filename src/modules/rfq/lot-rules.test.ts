@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   splitIntoLots,
+  splitIntoLotsProportional,
   validateLotAllocation,
   type LotAllocationInput,
 } from "./lot-rules";
@@ -192,6 +193,80 @@ describe("PBI-140 & PBI-141: Alokasi Lot & Validasi R-08..R-12", () => {
       expect(res.warnings).toContain(
         "Qty ini bisa dipenuhi satu UMKM. Membagi lot menambah risiko ketidakseragaman dan koordinasi."
       );
+    });
+  });
+
+  describe("splitIntoLotsProportional", () => {
+    const sizes = [
+      { size: "S", quantity: 20 },
+      { size: "M", quantity: 70 },
+      { size: "L", quantity: 70 },
+      { size: "XL", quantity: 30 },
+      { size: "XXL", quantity: 10 },
+    ]; // total 200
+
+    it("total per ukuran tetap sama dengan input (invarian R-02)", () => {
+      const lots = splitIntoLotsProportional(sizes, 4);
+      expect(lots).toHaveLength(4);
+
+      for (const s of sizes) {
+        const sum = lots.reduce(
+          (acc, lot) =>
+            acc + (lot.sizes.find((x) => x.size === s.size)?.quantity ?? 0),
+          0
+        );
+        expect(sum).toBe(s.quantity);
+      }
+    });
+
+    it("sisa pembagian dialokasikan ke lot awal (lot awal dapat ceil, lot akhir floor)", () => {
+      const lots = splitIntoLotsProportional(sizes, 4);
+      // M = 70 -> 17/17/18/18 tidak boleh; aturan sisa ke lot awal: 18/18/17/17
+      const m = lots.map(
+        (lot) => lot.sizes.find((x) => x.size === "M")!.quantity
+      );
+      expect(m).toEqual([18, 18, 17, 17]);
+      // L juga 70 -> pola sama
+      const l = lots.map(
+        (lot) => lot.sizes.find((x) => x.size === "L")!.quantity
+      );
+      expect(l).toEqual([18, 18, 17, 17]);
+      // XXL = 10 -> 3/3/2/2
+      const xxl = lots.map(
+        (lot) => lot.sizes.find((x) => x.size === "XXL")!.quantity
+      );
+      expect(xxl).toEqual([3, 3, 2, 2]);
+    });
+
+    it("tidak menghasilkan qty pecahan atau negatif", () => {
+      const lots = splitIntoLotsProportional(sizes, 3);
+      for (const lot of lots) {
+        for (const s of lot.sizes) {
+          expect(Number.isInteger(s.quantity)).toBe(true);
+          expect(s.quantity).toBeGreaterThanOrEqual(0);
+        }
+        expect(Number.isInteger(lot.qtyTotal)).toBe(true);
+      }
+    });
+
+    it("lotCount 1 mengembalikan satu lot berisi seluruh qty", () => {
+      const lots = splitIntoLotsProportional(sizes, 1);
+      expect(lots).toHaveLength(1);
+      expect(lots[0].qtyTotal).toBe(200);
+    });
+
+    it("lotCount melebihi qty suatu ukuran dialokasikan tanpa qty negatif", () => {
+      const few = [{ size: "S", quantity: 2 }];
+      const lots = splitIntoLotsProportional(few, 4);
+      const sum = lots.reduce((acc, l) => acc + l.qtyTotal, 0);
+      expect(sum).toBe(2);
+      for (const lot of lots) {
+        for (const s of lot.sizes) expect(s.quantity).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it("lotCount < 1 melempar error", () => {
+      expect(() => splitIntoLotsProportional(sizes, 0)).toThrow();
     });
   });
 });
