@@ -23,6 +23,7 @@ Format: `D-nomor | tanggal | keputusan | alasan | dampak`
 | D-015 | 2026-11-02 | (Digantikan oleh D-016) Redesain sistem visual R1 awal | Mengadopsi sistem visual B2B awal dengan aksen biru dan chrome | Digantikan oleh sistem visual industrial kompartemen D-016 |
 | D-016 | 2026-11-02 | Redesain visual R0: Modern Industrial Kompartemen Bergaris | Menetapkan arah visual teknis, bersih, tenang, dan nyaman dibaca jangka panjang tanpa kartu bertumpuk atau efek visual berlebih | Latar putih murni #FFFFFF, kompartemen bergaris 1px #E5E7EB, border kontrol 1px #8B93A1 (kontras ≥ 3:1), radius 4px kontrol / 0px panel / 2px badge persegi, tanpa bentuk lonjong/pil, tab garis bawah, header 56px ringkas, navigasi utama di sidebar kiri 240px (ala Upwork). Dokumen sumber dan token globals.css diperbarui |
 | D-017 | 2026-12-18 | Sinkronisasi skema produksi memakai `prisma db push` (bukan `prisma migrate`); commit PBI-137–139 (`3a84b33`) mengubah `schema.prisma` tanpa migrasi sehingga deployment Vercel 500 (`P2022: column rfqs.allow_backup_lot does not exist`) di semua halaman industri yang memanggil `listRfqs()` | Tidak ada folder `prisma/migrations` di repo; `db push` cukup untuk perubahan additif dan cepat dipulihkan | Incident 2026-12-18 diperbaiki dengan `db push` (add-only, data aman). Konsekuensi: perubahan skema destruktif TIDAK boleh lewat `db push` tanpa konfirmasi; pertimbangkan bermigrasi ke `prisma migrate dev` agar riwayat skema tercatat di repo |
+| D-018 | 2026-12-18 | Menambah model `QuotationShortlist` dan `SampleRequest` untuk PBI-151/PBI-152 (sebelumnya bernomor D-017, dinomori ulang saat merge `main` karena D-017 sudah dipakai) | Relasi shortlist dan riwayat sampel diperlukan agar penawaran dapat dievaluasi, disimpan sebagai kandidat, dan diperiksa lintas role secara persisten | Prisma menyimpan shortlist per RFQ/lot/penawaran serta status dan keputusan sampel. Aksi server wajib memeriksa kepemilikan industri/UMKM, alokasi lot, dan transisi status |
 
 ## Belum diputuskan (dari spec bagian 17)
 - Besaran komisi final, penanggung biaya mitra pembayaran
@@ -30,3 +31,6 @@ Format: `D-nomor | tanggal | keputusan | alasan | dampak`
 - Batas jumlah lot, qty minimum lot, jendela waktu final
 - Matriks kompensasi pembatalan final
 - Apakah pembeli korporasi menerima pendanaan penuh di muka atau perlu termin
+
+## 2026-12-18 — Semantik "Bagi sesuai proporsi" (change_after_demo item 2)
+Diputuskan oleh user: mode proporsi = pembagian per ukuran merata ke semua lot, sisa pembagian dialokasikan ke lot awal (lot awal dapat ceil, lot akhir floor). Secara matematis dekat dengan "Bagi rata" (`splitIntoLots`); keduanya diimplementasi terpisah (`splitIntoLotsProportional`) agar label tombol jujur dan semantik bisa berbeda di masa depan. Tidak mengubah spec.

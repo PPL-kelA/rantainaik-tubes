@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   splitIntoLots,
+  splitIntoLotsProportional,
   validateLotAllocation,
   type LotSplitResult,
   type MaterialConsistencyRule,
@@ -117,11 +118,18 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
   const [pricePolicy, setPricePolicy] = useState<LotPricePolicy>("PAY_AS_BID");
   const [allowBackupLot, setAllowBackupLot] = useState(true);
 
-  const handleAutoSplitLots = (count: number) => {
+  const handleAutoSplitLots = (
+    count: number,
+    mode: "rata" | "proporsi" = "rata"
+  ) => {
     const primaryItem = items[0];
     if (!primaryItem) return;
     setLotCount(count);
-    setLots(splitIntoLots(primaryItem.sizes, count));
+    setLots(
+      mode === "proporsi"
+        ? splitIntoLotsProportional(primaryItem.sizes, count)
+        : splitIntoLots(primaryItem.sizes, count)
+    );
   };
 
   const handleLotCellChange = (
@@ -857,14 +865,16 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          onClick={() => handleAutoSplitLots(lotCount)}
+                          onClick={() => handleAutoSplitLots(lotCount, "rata")}
                           className="rounded border border-[#8B93A1] bg-white px-2.5 py-1 text-xs font-medium text-[#111827] hover:bg-[#F3F4F6]"
                         >
                           Bagi rata
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleAutoSplitLots(lotCount)}
+                          onClick={() =>
+                            handleAutoSplitLots(lotCount, "proporsi")
+                          }
                           className="rounded border border-[#8B93A1] bg-white px-2.5 py-1 text-xs font-medium text-[#111827] hover:bg-[#F3F4F6]"
                         >
                           Bagi sesuai proporsi

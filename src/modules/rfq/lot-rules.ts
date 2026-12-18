@@ -173,6 +173,54 @@ export function splitIntoLots(
 }
 
 /**
+ * Membagi rincian ukuran menjadi `lotCount` lot secara proporsional:
+ * distribusi tiap ukuran mengikuti proporsi qty ukuran terhadap total item,
+ * dibulatkan tanpa pecahan, sisa dialokasikan ke lot awal agar total per
+ * ukuran tetap pas (invarian R-02: jumlah semua lot = total item).
+ */
+export function splitIntoLotsProportional(
+  sizes: RfqItemSizeInput[],
+  lotCount: number
+): LotSplitResult[] {
+  if (lotCount < 1) {
+    throw new Error("Jumlah lot minimal 1");
+  }
+
+  const lots: LotSplitResult[] = Array.from({ length: lotCount }, (_, idx) => ({
+    name: LOT_NAMES[idx] ?? `Lot-${idx + 1}`,
+    qtyTotal: 0,
+    sizes: [],
+  }));
+
+  for (const itemSize of sizes) {
+    // Porsi ideal tiap lot = qty ukuran * (1/lotCount), dibulatkan ke bawah.
+    const base = Math.floor(itemSize.quantity / lotCount);
+    let remainder = itemSize.quantity - base * lotCount;
+    const allocations = new Array<number>(lotCount).fill(base);
+
+    // Sisa dibulatkan dialokasikan ke lot awal (satu unit per lot).
+    for (let lotIndex = 0; remainder > 0 && lotIndex < lotCount; lotIndex++) {
+      allocations[lotIndex] += 1;
+      remainder -= 1;
+    }
+
+    if (allocations[0] > itemSize.quantity) {
+      allocations[0] = itemSize.quantity;
+      for (let lotIndex = 1; lotIndex < lotCount; lotIndex++) {
+        allocations[lotIndex] = 0;
+      }
+    }
+
+    for (let i = 0; i < lotCount; i++) {
+      lots[i].sizes.push({ size: itemSize.size, quantity: allocations[i] });
+      lots[i].qtyTotal += allocations[i];
+    }
+  }
+
+  return lots;
+}
+
+/**
  * Validasi aturan R-08 s.d. R-12 untuk mode alokasi LOT.
  */
 export function validateLotAllocation(

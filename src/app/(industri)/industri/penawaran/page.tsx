@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { requireRole } from "@/modules/auth/rules";
 import { redirect } from "next/navigation";
-import { listRfqs } from "@/modules/rfq/repo";
+import { listIndustryEvaluationQuotations } from "@/modules/quotations/evaluation-repo";
 import {
   QuotationEvaluationClient,
   QuotationEvaluationItem,
@@ -11,10 +11,7 @@ export const dynamic = "force-dynamic";
 
 export default async function IndustriPenawaranPage() {
   const session = await auth();
-
-  if (!session?.user) {
-    redirect("/login?callbackUrl=/industri/penawaran");
-  }
+  if (!session?.user) redirect("/login?callbackUrl=/industri/penawaran");
 
   try {
     requireRole(session.user.role, ["INDUSTRY"]);
@@ -23,98 +20,53 @@ export default async function IndustriPenawaranPage() {
   }
 
   const orgId = session.user.organizationId || "";
-  const rfqs = orgId ? await listRfqs({ industryOrgId: orgId }) : [];
-
-  // Baseline data penawaran yang masuk ke tender industri
-  const mockQuotations: QuotationEvaluationItem[] = [
-    {
-      id: "QUO-001",
-      quotationNumber: "QUO-2026-0001",
-      rfqId: rfqs[0]?.id || "rfq-1",
-      rfqNumber: rfqs[0]?.rfqNumber || "RFQ-0007",
-      rfqTitle:
-        rfqs[0]?.title || "Seragam Kemeja Kerja PDH Lengan Panjang 200 Pcs",
-      allocationMode: rfqs[0]?.allocationMode || "TUNGGAL",
+  const rows = orgId ? await listIndustryEvaluationQuotations(orgId) : [];
+  const quotations: QuotationEvaluationItem[] = rows.map((row) => {
+    const firstItem = row.items[0];
+    const latestReadiness = row.umkmOrg.readinessSnapshots[0];
+    const quantity = row.items.reduce((sum, item) => sum + item.quantity, 0);
+    return {
+      id: row.id,
+      quotationNumber: `QUO-${row.id.slice(-8).toUpperCase()}`,
+      rfqId: row.rfqId,
+      rfqNumber: row.rfq.rfqNumber,
+      rfqTitle: row.rfq.title,
+      allocationMode: row.rfq.allocationMode,
       umkmOrg: {
-        id: "umkm-1",
-        name: "CV Karya Mandiri Konveksi",
-        city: "Bandung",
-        province: "Jawa Barat",
-        readinessScore: 84,
-        readinessTier: "Tier A (Kesiapan Korporat)",
-        isVerified: true,
+        id: row.umkmOrgId,
+        name: row.umkmOrg.name,
+        city: row.umkmOrg.city,
+        province: row.umkmOrg.province,
+        readinessScore: latestReadiness?.totalScore ?? 50,
+        readinessTier: latestReadiness?.tier ?? "Belum memiliki snapshot",
+        isVerified: row.umkmOrg.verificationStatus === "VERIFIED",
       },
-      unitPrice: 168750,
-      totalPrice: 33750000,
-      offeredQuantity: 200,
-      leadTimeDays: 28,
+      unitPrice: firstItem ? Number(firstItem.unitPrice) : 0,
+      totalPrice: Number(row.totalAmount),
+      offeredQuantity: quantity,
+      leadTimeDays: row.leadTimeDays,
       rfqTargetLeadTime: 30,
-      capacityCommitmentPercent: 40,
-      status: "SUBMITTED",
-      sampleOffered: true,
-      submittedAt: "2026-11-01T08:30:00.000Z",
-    },
-    {
-      id: "QUO-002",
-      quotationNumber: "QUO-2026-0002",
-      rfqId: rfqs[0]?.id || "rfq-1",
-      rfqNumber: rfqs[0]?.rfqNumber || "RFQ-0007",
-      rfqTitle:
-        rfqs[0]?.title || "Seragam Kemeja Kerja PDH Lengan Panjang 200 Pcs",
-      allocationMode: rfqs[0]?.allocationMode || "TUNGGAL",
-      umkmOrg: {
-        id: "umkm-2",
-        name: "PT Sinar Tekstil Berkah",
-        city: "Surakarta",
-        province: "Jawa Tengah",
-        readinessScore: 74,
-        readinessTier: "Tier B (Kesiapan Menengah)",
-        isVerified: true,
-      },
-      unitPrice: 175000,
-      totalPrice: 35000000,
-      offeredQuantity: 200,
-      leadTimeDays: 35,
-      rfqTargetLeadTime: 30,
-      capacityCommitmentPercent: 55,
-      status: "REVISION_REQUESTED",
-      revisionNote:
-        "Mohon konfirmasi kesanggupan mempercepat lead time agar tidak melampaui 30 hari kerja.",
-      sampleOffered: true,
-      submittedAt: "2026-11-02T10:15:00.000Z",
-    },
-    {
-      id: "QUO-003",
-      quotationNumber: "QUO-2026-0003",
-      rfqId: rfqs[0]?.id || "rfq-1",
-      rfqNumber: rfqs[0]?.rfqNumber || "RFQ-0007",
-      rfqTitle:
-        rfqs[0]?.title || "Seragam Kemeja Kerja PDH Lengan Panjang 200 Pcs",
-      allocationMode: rfqs[0]?.allocationMode || "TUNGGAL",
-      umkmOrg: {
-        id: "umkm-3",
-        name: "Konveksi Maju Lestari",
-        city: "Pekalongan",
-        province: "Jawa Tengah",
-        readinessScore: 61,
-        readinessTier: "Tier C (Kesiapan Terbimbing)",
-        isVerified: false,
-      },
-      unitPrice: 155000,
-      totalPrice: 31000000,
-      offeredQuantity: 200,
-      leadTimeDays: 40,
-      rfqTargetLeadTime: 30,
-      capacityCommitmentPercent: 75,
-      status: "REJECTED",
-      sampleOffered: false,
-      submittedAt: "2026-10-29T14:20:00.000Z",
-    },
-  ];
+      capacityCommitmentPercent: row.allocatedCapacity,
+      status:
+        row.status === "SUBMITTED"
+          ? "SUBMITTED"
+          : row.status === "ACCEPTED"
+            ? "ACCEPTED"
+            : row.status === "REJECTED" ||
+                row.status === "WITHDRAWN" ||
+                row.status === "EXPIRED"
+              ? "REJECTED"
+              : "REVISION_REQUESTED",
+      revisionNote: null,
+      sampleOffered: row.sampleRequests.length > 0,
+      shortlisted: row.shortlists.length > 0,
+      submittedAt: row.createdAt.toISOString(),
+    };
+  });
 
   return (
     <QuotationEvaluationClient
-      quotations={mockQuotations}
+      quotations={quotations}
       companyName={session.user.organizationName || "Perusahaan Industri"}
     />
   );

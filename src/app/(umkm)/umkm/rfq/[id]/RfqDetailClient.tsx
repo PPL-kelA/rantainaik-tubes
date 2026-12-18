@@ -47,6 +47,20 @@ export interface SerializedRfqItem {
   sizes: SerializedRfqItemSize[];
 }
 
+export interface SerializedRfqLotSize {
+  id: string;
+  size: string;
+  quantity: number;
+}
+
+export interface SerializedRfqLot {
+  id: string;
+  name: string;
+  qtyTotal: number;
+  status: string;
+  sizes: SerializedRfqLotSize[];
+}
+
 export interface SerializedRfqRequirement {
   id: string;
   type: string;
@@ -78,6 +92,15 @@ export interface SerializedRfq {
   visibility: string;
   contextDescription?: string | null;
   allocationMode: string;
+  maxLotsPerUmkm?: number | null;
+  materialConsistencyRule?: string | null;
+  pricePolicy?: string | null;
+  referenceStandard?: {
+    goldenSampleType?: string;
+    dimensionTolerance?: string;
+    colorReference?: string;
+    aqlStandard?: string;
+  } | null;
   deliveryLocation: string;
   quotationDeadline: string;
   targetDeliveryDate: string;
@@ -91,6 +114,7 @@ export interface SerializedRfq {
     city: string;
   } | null;
   items: SerializedRfqItem[];
+  lots: SerializedRfqLot[];
   requirements: SerializedRfqRequirement[];
   questions: SerializedRfqQuestion[];
   addendums: SerializedRfqAddendum[];
@@ -105,7 +129,7 @@ interface RfqDetailClientProps {
 
 export function RfqDetailClient({ rfq, userRole }: RfqDetailClientProps) {
   const [activeTab, setActiveTab] = useState<
-    "spesifikasi" | "tanya_jawab" | "addendum"
+    "spesifikasi" | "lot" | "tanya_jawab" | "addendum"
   >("spesifikasi");
   const [newQuestion, setNewQuestion] = useState("");
   const [submittingQuestion, setSubmittingQuestion] = useState(false);
@@ -280,6 +304,23 @@ export function RfqDetailClient({ rfq, userRole }: RfqDetailClientProps) {
           <FileText className="h-4 w-4" />
           Spesifikasi & Rincian Item
         </button>
+
+        {rfq.allocationMode === "LOT" && (
+          <button
+            onClick={() => setActiveTab("lot")}
+            className={`py-3.5 border-b-2 transition-colors flex items-center gap-2 ${
+              activeTab === "lot"
+                ? "border-[#2862E0] text-[#0E1422] font-semibold"
+                : "border-transparent text-[#5B6475] hover:text-[#0E1422]"
+            }`}
+          >
+            <Layers className="h-4 w-4" />
+            Lot
+            <span className="bg-[#EFF4FE] text-[#2862E0] font-mono text-[10px] px-1.5 py-0.2 rounded-[2px] font-semibold">
+              {rfq.lots.length}
+            </span>
+          </button>
+        )}
 
         <button
           onClick={() => setActiveTab("tanya_jawab")}
@@ -571,6 +612,152 @@ export function RfqDetailClient({ rfq, userRole }: RfqDetailClientProps) {
                   . Komisi platform 5% dipotong secara otomatis dari dana yang
                   dirilis.
                 </p>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 1B: LOT (hanya mode LOT) */}
+          {activeTab === "lot" && (
+            <div className="space-y-6">
+              <div className="rounded-[4px] border border-[#E5E7EB] bg-white p-5 space-y-4">
+                <div className="border-b border-[#E5E7EB] pb-3 flex items-center justify-between">
+                  <div>
+                    <h2 className="font-heading text-base font-semibold text-[#0E1422]">
+                      Pembagian Lot (R-08..R-12)
+                    </h2>
+                    <p className="text-xs text-[#5B6475] mt-0.5">
+                      Pesanan dibagi menjadi {rfq.lots.length} lot. Setiap lot
+                      dapat dimenangkan UMKM berbeda dengan standar acuan yang
+                      sama.
+                    </p>
+                  </div>
+                  <span className="font-mono text-xs text-[#5B6475] whitespace-nowrap">
+                    Maks {rfq.maxLotsPerUmkm ?? 1} lot/UMKM
+                  </span>
+                </div>
+
+                {rfq.lots.length > 0 ? (
+                  <div className="space-y-4">
+                    {rfq.lots.map((lot: SerializedRfqLot) => (
+                      <div
+                        key={lot.id}
+                        className="rounded-[4px] border border-[#E5E7EB] bg-white overflow-hidden"
+                      >
+                        <div className="flex items-center justify-between bg-[#FAFBFC] border-b border-[#E5E7EB] px-4 py-2.5">
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono text-xs font-semibold text-[#2862E0] bg-[#EFF4FE] px-2 py-0.5 rounded-[2px]">
+                              Lot {lot.name}
+                            </span>
+                            <span className="font-mono text-xs text-[#5B6475]">
+                              Status: {lot.status}
+                            </span>
+                          </div>
+                          <span className="font-mono text-xs font-semibold text-[#0E1422]">
+                            Total: {lot.qtyTotal} pcs
+                          </span>
+                        </div>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-xs text-left">
+                            <thead className="bg-white text-[#5B6475] font-semibold border-b border-[#E5E7EB]">
+                              <tr>
+                                {lot.sizes.map((s) => (
+                                  <th
+                                    key={s.id}
+                                    className="py-2 px-3 text-center font-mono"
+                                  >
+                                    {s.size}
+                                  </th>
+                                ))}
+                                <th className="py-2 px-3 text-center font-bold text-[#0E1422] bg-[#EFF4FE] font-mono">
+                                  Total
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr>
+                                {lot.sizes.map((s) => (
+                                  <td
+                                    key={s.id}
+                                    className="py-2 px-3 text-center font-medium font-mono text-[#0E1422]"
+                                  >
+                                    {s.quantity} pcs
+                                  </td>
+                                ))}
+                                <td className="py-2 px-3 text-center font-bold text-[#2862E0] bg-[#EFF4FE] font-mono">
+                                  {lot.qtyTotal} pcs
+                                </td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#5B6475]">
+                    Rincian lot belum tersedia untuk RFQ ini.
+                  </p>
+                )}
+              </div>
+
+              {/* Kartu Standar Acuan Bersama (R-10, R-12) */}
+              <div className="rounded-[4px] border border-[#2862E0]/20 bg-[#EFF4FE] p-5 space-y-3">
+                <div className="flex items-center gap-2">
+                  <ShieldCheck className="h-5 w-5 text-[#2862E0]" />
+                  <h2 className="font-heading text-sm font-semibold text-[#0E1422]">
+                    Standar Acuan Bersama Antar-Lot
+                  </h2>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <span className="text-[#5B6475] block">
+                      Golden Sample / Tech Pack:
+                    </span>
+                    <span className="font-semibold text-[#0E1422]">
+                      {rfq.referenceStandard?.goldenSampleType || "-"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#5B6475] block">
+                      Aturan Konsistensi Bahan:
+                    </span>
+                    <span className="font-semibold text-[#0E1422]">
+                      {rfq.materialConsistencyRule || "-"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#5B6475] block">
+                      Toleransi Dimensi:
+                    </span>
+                    <span className="font-semibold text-[#0E1422]">
+                      {rfq.referenceStandard?.dimensionTolerance || "-"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#5B6475] block">Acuan Warna:</span>
+                    <span className="font-semibold text-[#0E1422]">
+                      {rfq.referenceStandard?.colorReference || "-"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#5B6475] block">
+                      Standar AQL (Inspeksi Mutu):
+                    </span>
+                    <span className="font-semibold text-[#0E1422]">
+                      {rfq.referenceStandard?.aqlStandard || "-"}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[#5B6475] block">
+                      Kebijakan Harga Antar-Lot:
+                    </span>
+                    <span className="font-semibold text-[#0E1422]">
+                      {rfq.pricePolicy === "HARGA_DISAMAKAN"
+                        ? "Harga Disamakan"
+                        : "Bayar Sesuai Penawaran (Pay as Bid)"}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           )}

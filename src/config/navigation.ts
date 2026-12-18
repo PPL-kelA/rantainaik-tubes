@@ -11,6 +11,7 @@ import {
   Award,
   Layers,
   FolderKanban,
+  PackageCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -51,6 +52,11 @@ export const NAVIGATION_CONFIG: Record<string, NavGroup[]> = {
           href: "/industri/mitra",
           icon: Search,
         },
+        {
+          title: "Sampel",
+          href: "/industri/sampel",
+          icon: PackageCheck,
+        },
       ],
     },
     {
@@ -87,6 +93,11 @@ export const NAVIGATION_CONFIG: Record<string, NavGroup[]> = {
           title: "Penawaran Saya",
           href: "/umkm/penawaran",
           icon: Briefcase,
+        },
+        {
+          title: "Sampel",
+          href: "/umkm/sampel",
+          icon: PackageCheck,
         },
       ],
     },

@@ -30,6 +30,10 @@ export async function findRfqById(id: string) {
         },
         orderBy: { createdAt: "asc" },
       },
+      lots: {
+        include: { sizes: true },
+        orderBy: { createdAt: "asc" },
+      },
       requirements: {
         orderBy: { id: "asc" },
       },
@@ -73,6 +77,10 @@ export async function findRfqByNumber(rfqNumber: string) {
             orderBy: { id: "asc" },
           },
         },
+        orderBy: { createdAt: "asc" },
+      },
+      lots: {
+        include: { sizes: true },
         orderBy: { createdAt: "asc" },
       },
       requirements: {
@@ -208,88 +216,127 @@ export async function createRfqWithItems(data: {
     description: string;
     isMandatory: boolean;
   }>;
+  lots?: Array<{
+    name: string;
+    qtyTotal: number;
+    sizes: Array<{ size: string; quantity: number }>;
+  }>;
   invitedOrgIds?: string[];
 }) {
-  return db.rfq.create({
-    data: {
-      rfqNumber: data.rfqNumber,
-      industryOrgId: data.industryOrgId,
-      title: data.title,
-      categoryType: data.categoryType,
-      visibility: data.visibility,
-      contextDescription: data.contextDescription,
-      allocationMode: data.allocationMode || "TUNGGAL",
-      maxLotsPerUmkm: data.maxLotsPerUmkm || 1,
-      materialConsistencyRule: data.materialConsistencyRule,
-      referenceStandard: data.referenceStandard ?? Prisma.DbNull,
-      pricePolicy: data.pricePolicy,
-      needSample: data.needSample,
-      sampleCostBearer: data.sampleCostBearer,
-      sampleCount: data.sampleCount,
-      sampleDeadlineDays: data.sampleDeadlineDays,
-      qaDeadline: data.qaDeadline,
-      quotationDeadline: data.quotationDeadline,
-      targetDeliveryDate: data.targetDeliveryDate,
-      deliveryLocation: data.deliveryLocation,
-      staggeredDelivery: data.staggeredDelivery,
-      releaseTerms: data.releaseTerms ?? Prisma.DbNull,
-      latePenaltyClause: data.latePenaltyClause,
-      indicativeBudget: data.indicativeBudget,
-      hideBudget: data.hideBudget,
-      evaluationWeights: data.evaluationWeights ?? Prisma.DbNull,
-      status: data.status,
-      items: {
-        create: data.items.map((item) => ({
-          name: item.name,
-          categoryId: item.categoryId,
-          fabricType: item.fabricType,
-          gsmMin: item.gsmMin,
-          gsmMax: item.gsmMax,
-          color: item.color,
-          materialProvidedByBuyer: item.materialProvidedByBuyer,
-          techPackUrl: item.techPackUrl,
-          referencePhotoUrl: item.referencePhotoUrl,
-          constructionNotes: item.constructionNotes,
-          decorationType: item.decorationType,
-          decorationPlacement: item.decorationPlacement,
-          decorationFileUrl: item.decorationFileUrl,
-          labelPackingNotes: item.labelPackingNotes,
-          quantityTolerancePercent: item.quantityTolerancePercent,
-          dimensionTolerance: item.dimensionTolerance,
-          aqlStandard: item.aqlStandard,
-          needLabTest: item.needLabTest,
-          totalQuantity: item.totalQuantity,
-          sizes: {
-            create: item.sizes.map((s) => ({
-              size: s.size,
-              quantity: s.quantity,
-            })),
-          },
-        })),
-      },
-      requirements: data.requirements
-        ? {
-            create: data.requirements.map((req) => ({
-              type: req.type,
-              description: req.description,
-              isMandatory: req.isMandatory,
-            })),
-          }
-        : undefined,
-      invitations:
-        data.invitedOrgIds && data.invitedOrgIds.length > 0
+  return db.$transaction(async (tx) => {
+    const rfq = await tx.rfq.create({
+      data: {
+        rfqNumber: data.rfqNumber,
+        industryOrgId: data.industryOrgId,
+        title: data.title,
+        categoryType: data.categoryType,
+        visibility: data.visibility,
+        contextDescription: data.contextDescription,
+        allocationMode: data.allocationMode || "TUNGGAL",
+        maxLotsPerUmkm: data.maxLotsPerUmkm || 1,
+        materialConsistencyRule: data.materialConsistencyRule,
+        referenceStandard: data.referenceStandard ?? Prisma.DbNull,
+        pricePolicy: data.pricePolicy,
+        needSample: data.needSample,
+        sampleCostBearer: data.sampleCostBearer,
+        sampleCount: data.sampleCount,
+        sampleDeadlineDays: data.sampleDeadlineDays,
+        qaDeadline: data.qaDeadline,
+        quotationDeadline: data.quotationDeadline,
+        targetDeliveryDate: data.targetDeliveryDate,
+        deliveryLocation: data.deliveryLocation,
+        staggeredDelivery: data.staggeredDelivery,
+        releaseTerms: data.releaseTerms ?? Prisma.DbNull,
+        latePenaltyClause: data.latePenaltyClause,
+        indicativeBudget: data.indicativeBudget,
+        hideBudget: data.hideBudget,
+        evaluationWeights: data.evaluationWeights ?? Prisma.DbNull,
+        status: data.status,
+        items: {
+          create: data.items.map((item) => ({
+            name: item.name,
+            categoryId: item.categoryId,
+            fabricType: item.fabricType,
+            gsmMin: item.gsmMin,
+            gsmMax: item.gsmMax,
+            color: item.color,
+            materialProvidedByBuyer: item.materialProvidedByBuyer,
+            techPackUrl: item.techPackUrl,
+            referencePhotoUrl: item.referencePhotoUrl,
+            constructionNotes: item.constructionNotes,
+            decorationType: item.decorationType,
+            decorationPlacement: item.decorationPlacement,
+            decorationFileUrl: item.decorationFileUrl,
+            labelPackingNotes: item.labelPackingNotes,
+            quantityTolerancePercent: item.quantityTolerancePercent,
+            dimensionTolerance: item.dimensionTolerance,
+            aqlStandard: item.aqlStandard,
+            needLabTest: item.needLabTest,
+            totalQuantity: item.totalQuantity,
+            sizes: {
+              create: item.sizes.map((s) => ({
+                size: s.size,
+                quantity: s.quantity,
+              })),
+            },
+          })),
+        },
+        requirements: data.requirements
           ? {
-              create: data.invitedOrgIds.map((orgId) => ({
-                umkmOrgId: orgId,
+              create: data.requirements.map((req) => ({
+                type: req.type,
+                description: req.description,
+                isMandatory: req.isMandatory,
               })),
             }
           : undefined,
-    },
-    include: {
-      items: { include: { sizes: true } },
-      requirements: true,
-      invitations: true,
-    },
+        invitations:
+          data.invitedOrgIds && data.invitedOrgIds.length > 0
+            ? {
+                create: data.invitedOrgIds.map((orgId) => ({
+                  umkmOrgId: orgId,
+                })),
+              }
+            : undefined,
+      },
+      include: {
+        items: { include: { sizes: true } },
+        requirements: true,
+        invitations: true,
+      },
+    });
+
+    // Buat lot + rincian ukuran lot setelah item ada, agar RfqLotSize
+    // (yang merujuk RfqItem) dapat dibuat dalam transaksi yang sama.
+    if (data.lots && data.lots.length > 0) {
+      const primaryItem = rfq.items[0];
+      for (const lot of data.lots) {
+        await tx.rfqLot.create({
+          data: {
+            rfqId: rfq.id,
+            name: lot.name,
+            qtyTotal: lot.qtyTotal,
+            sizes: {
+              create: lot.sizes.map((s) => ({
+                rfqItemId: primaryItem.id,
+                size: s.size,
+                quantity: s.quantity,
+              })),
+            },
+          },
+        });
+      }
+    }
+
+    return tx.rfq.findUniqueOrThrow({
+      where: { id: rfq.id },
+      include: {
+        items: { include: { sizes: true } },
+        lots: { include: { sizes: true } },
+        requirements: true,
+        invitations: true,
+      },
+    });
   });
 }
 

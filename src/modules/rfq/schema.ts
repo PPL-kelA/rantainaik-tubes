@@ -39,42 +39,87 @@ export const rfqRequirementSchema = z.object({
   isMandatory: z.boolean().default(true),
 });
 
-export const createOrUpdateRfqSchema = z.object({
-  id: z.string().optional(),
-  title: z.string().min(5, "Judul RFQ minimal 5 karakter"),
-  categoryType: z.enum(["SERAGAM", "MERCHANDISE", "MAKLON"]).default("SERAGAM"),
-  visibility: z.enum(["TERBUKA", "UNDANGAN"]).default("TERBUKA"),
-  contextDescription: z.string().optional().nullable(),
-  allocationMode: z.enum(["TUNGGAL", "LOT"]).default("TUNGGAL"),
-  maxLotsPerUmkm: z.number().int().min(1).default(1),
-  materialConsistencyRule: z.string().optional().nullable(),
-  needSample: z.boolean().default(false),
-  sampleCostBearer: z.string().optional().nullable(),
-  sampleCount: z.number().int().min(1).optional().nullable(),
-  sampleDeadlineDays: z.number().int().min(1).optional().nullable(),
-  qaDeadline: z.string().optional().nullable(),
-  quotationDeadline: z.string().min(1, "Tenggat penawaran wajib diisi"),
-  targetDeliveryDate: z
-    .string()
-    .min(1, "Target tanggal pengiriman wajib diisi"),
-  deliveryLocation: z.string().min(3, "Lokasi pengiriman wajib diisi"),
-  staggeredDelivery: z.boolean().default(false),
-  releaseTerms: z.any().optional(),
-  latePenaltyClause: z.string().optional().nullable(),
-  indicativeBudget: z.number().int().nonnegative().optional().nullable(),
-  hideBudget: z.boolean().default(false),
-  evaluationWeights: z
-    .object({
-      price: z.number().default(35),
-      compliance: z.number().default(25),
-      timeline: z.number().default(20),
-      reputation: z.number().default(20),
-    })
-    .default({ price: 35, compliance: 25, timeline: 20, reputation: 20 }),
-  items: z.array(rfqItemSchema).min(1, "Minimal harus ada 1 item dalam RFQ"),
-  requirements: z.array(rfqRequirementSchema).default([]),
-  invitedOrgIds: z.array(z.string()).default([]),
+export const rfqLotSizeSchema = z.object({
+  size: z.string().min(1, "Ukuran wajib diisi"),
+  quantity: z.number().int().min(0, "Kuantitas tidak boleh negatif"),
 });
+
+export const rfqLotSchema = z.object({
+  name: z.string().min(1, "Nama lot wajib diisi"),
+  qtyTotal: z.number().int().positive("Qty lot harus lebih besar dari 0"),
+  sizes: z.array(rfqLotSizeSchema).min(1, "Rincian ukuran lot wajib diisi"),
+});
+
+export const createOrUpdateRfqSchema = z
+  .object({
+    id: z.string().optional(),
+    title: z.string().min(5, "Judul RFQ minimal 5 karakter"),
+    categoryType: z
+      .enum(["SERAGAM", "MERCHANDISE", "MAKLON"])
+      .default("SERAGAM"),
+    visibility: z.enum(["TERBUKA", "UNDANGAN"]).default("TERBUKA"),
+    contextDescription: z.string().optional().nullable(),
+    allocationMode: z.enum(["TUNGGAL", "LOT"]).default("TUNGGAL"),
+    maxLotsPerUmkm: z.number().int().min(1).default(1),
+    materialConsistencyRule: z.string().optional().nullable(),
+    needSample: z.boolean().default(false),
+    sampleCostBearer: z.string().optional().nullable(),
+    sampleCount: z.number().int().min(1).optional().nullable(),
+    sampleDeadlineDays: z.number().int().min(1).optional().nullable(),
+    qaDeadline: z.string().optional().nullable(),
+    quotationDeadline: z.string().min(1, "Tenggat penawaran wajib diisi"),
+    targetDeliveryDate: z
+      .string()
+      .min(1, "Target tanggal pengiriman wajib diisi"),
+    deliveryLocation: z.string().min(3, "Lokasi pengiriman wajib diisi"),
+    staggeredDelivery: z.boolean().default(false),
+    releaseTerms: z.any().optional(),
+    latePenaltyClause: z.string().optional().nullable(),
+    indicativeBudget: z.number().int().nonnegative().optional().nullable(),
+    hideBudget: z.boolean().default(false),
+    evaluationWeights: z
+      .object({
+        price: z.number().default(35),
+        compliance: z.number().default(25),
+        timeline: z.number().default(20),
+        reputation: z.number().default(20),
+      })
+      .default({ price: 35, compliance: 25, timeline: 20, reputation: 20 }),
+    items: z.array(rfqItemSchema).min(1, "Minimal harus ada 1 item dalam RFQ"),
+    lots: z.array(rfqLotSchema).default([]),
+    requirements: z.array(rfqRequirementSchema).default([]),
+    invitedOrgIds: z.array(z.string()).default([]),
+  })
+  .refine(
+    (data) => {
+      // Mode LOT wajib mengirim lot; mode TUNGGAL tidak boleh mengirim lot.
+      if (data.allocationMode === "LOT") {
+        return data.lots.length > 0;
+      }
+      return data.lots.length === 0;
+    },
+    {
+      message:
+        "Mode LOT wajib mengirim rincian lot; mode TUNGGAL tidak boleh mengirim lot",
+      path: ["lots"],
+    }
+  )
+  .refine(
+    (data) => {
+      // Invarian R-02: jumlah seluruh lot = total item
+      if (data.allocationMode !== "LOT") return true;
+      const sumLots = data.lots.reduce((sum, l) => sum + l.qtyTotal, 0);
+      const totalItems = data.items.reduce(
+        (sum, i) => sum + i.totalQuantity,
+        0
+      );
+      return sumLots === totalItems;
+    },
+    {
+      message: "Total seluruh lot harus sama dengan total item (R-02)",
+      path: ["lots"],
+    }
+  );
 
 export const createQuestionSchema = z.object({
   rfqId: z.string().min(1, "ID RFQ wajib diisi"),

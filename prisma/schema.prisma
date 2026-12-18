@@ -58,40 +58,40 @@ enum DocumentStatus {
 }
 
 model User {
-  id                  String               @id @default(cuid())
-  email               String               @unique
-  passwordHash        String               @map("password_hash")
+  id                  String        @id @default(cuid())
+  email               String        @unique
+  passwordHash        String        @map("password_hash")
   role                Role
-  status              AccountStatus        @default(PENDING)
-  failedLoginAttempts Int                  @default(0) @map("failed_login_attempts")
-  lockedUntil         DateTime?            @map("locked_until")
-  resetToken          String?              @map("reset_token")
-  resetTokenExpiry    DateTime?            @map("reset_token_expiry")
-  createdAt           DateTime             @default(now()) @map("created_at")
-  updatedAt           DateTime             @updatedAt @map("updated_at")
-  
+  status              AccountStatus @default(PENDING)
+  failedLoginAttempts Int           @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime?     @map("locked_until")
+  resetToken          String?       @map("reset_token")
+  resetTokenExpiry    DateTime?     @map("reset_token_expiry")
+  createdAt           DateTime      @default(now()) @map("created_at")
+  updatedAt           DateTime      @updatedAt @map("updated_at")
+
   organizationMembers OrganizationMember[]
 
   @@map("users")
 }
 
 model Organization {
-  id                 String               @id @default(cuid())
+  id                 String             @id @default(cuid())
   type               OrgType
   name               String
   city               String
   province           String
   address            String?
   description        String?
-  yearEstablished    Int?                 @map("year_established")
-  operatorCount      Int?                 @map("operator_count")
-  shiftCount         Int?                 @map("shift_count")
-  logoUrl            String?              @map("logo_url")
-  picName            String               @map("pic_name")
-  picPhone           String?              @map("pic_phone")
-  verificationStatus VerificationStatus   @default(PENDING) @map("verification_status")
-  createdAt          DateTime             @default(now()) @map("created_at")
-  updatedAt          DateTime             @updatedAt @map("updated_at")
+  yearEstablished    Int?               @map("year_established")
+  operatorCount      Int?               @map("operator_count")
+  shiftCount         Int?               @map("shift_count")
+  logoUrl            String?            @map("logo_url")
+  picName            String             @map("pic_name")
+  picPhone           String?            @map("pic_phone")
+  verificationStatus VerificationStatus @default(PENDING) @map("verification_status")
+  createdAt          DateTime           @default(now()) @map("created_at")
+  updatedAt          DateTime           @updatedAt @map("updated_at")
 
   members            OrganizationMember[]
   documents          Document[]
@@ -103,6 +103,7 @@ model Organization {
   rfqs               Rfq[]                @relation("IndustryRfqs")
   rfqQuestionsAsked  RfqQuestion[]        @relation("RfqQuestionsAsked")
   rfqInvitations     RfqInvitation[]      @relation("RfqInvitations")
+  quotations         Quotation[]          @relation("UmkmQuotations")
 
   @@map("organizations")
 }
@@ -120,7 +121,7 @@ model Document {
   createdAt       DateTime       @default(now()) @map("created_at")
   updatedAt       DateTime       @updatedAt @map("updated_at")
 
-  organization    Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
   @@map("documents")
@@ -141,29 +142,29 @@ model AuditLog {
 }
 
 model OrganizationMember {
-  id             String       @id @default(cuid())
-  userId         String       @map("user_id")
-  organizationId String       @map("organization_id")
-  role           MemberRole   @default(OWNER)
-  createdAt      DateTime     @default(now()) @map("created_at")
+  id             String     @id @default(cuid())
+  userId         String     @map("user_id")
+  organizationId String     @map("organization_id")
+  role           MemberRole @default(OWNER)
+  createdAt      DateTime   @default(now()) @map("created_at")
 
-  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([userId, organizationId])
   @@map("organization_members")
 }
 
 model ProductCategory {
-  id          String            @id @default(cuid())
-  name        String
-  slug        String            @unique
-  description String?
-  parentId    String?           @map("parent_id")
-  parent      ProductCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
-  children    ProductCategory[] @relation("CategoryHierarchy")
+  id           String            @id @default(cuid())
+  name         String
+  slug         String            @unique
+  description  String?
+  parentId     String?           @map("parent_id")
+  parent       ProductCategory?  @relation("CategoryHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children     ProductCategory[] @relation("CategoryHierarchy")
   capabilities Capability[]
-  createdAt   DateTime          @default(now()) @map("created_at")
+  createdAt    DateTime          @default(now()) @map("created_at")
 
   @@map("product_categories")
 }
@@ -179,33 +180,33 @@ model ProductionService {
 }
 
 model Certification {
-  id                 String             @id @default(cuid())
-  name               String
-  issuer             String?
-  description        String?
-  orgCertifications  OrgCertification[]
-  createdAt          DateTime           @default(now()) @map("created_at")
+  id                String             @id @default(cuid())
+  name              String
+  issuer            String?
+  description       String?
+  orgCertifications OrgCertification[]
+  createdAt         DateTime           @default(now()) @map("created_at")
 
   @@map("certifications")
 }
 
 model Capability {
-  id              String          @id @default(cuid())
-  organizationId  String          @map("organization_id")
-  categoryId      String          @map("category_id")
-  services        String[]        @default([])
-  materials       String[]        @default([])
-  decorations     String[]        @default([])
-  monthlyCapacity Int             @default(0) @map("monthly_capacity")
-  minOrderQty     Int             @default(0) @map("min_order_qty")
-  leadTimeDays    Int             @default(14) @map("lead_time_days")
-  serviceArea     String?         @map("service_area")
+  id              String   @id @default(cuid())
+  organizationId  String   @map("organization_id")
+  categoryId      String   @map("category_id")
+  services        String[] @default([])
+  materials       String[] @default([])
+  decorations     String[] @default([])
+  monthlyCapacity Int      @default(0) @map("monthly_capacity")
+  minOrderQty     Int      @default(0) @map("min_order_qty")
+  leadTimeDays    Int      @default(14) @map("lead_time_days")
+  serviceArea     String?  @map("service_area")
   notes           String?
-  createdAt       DateTime        @default(now()) @map("created_at")
-  updatedAt       DateTime        @updatedAt @map("updated_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
-  organization    Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  category        ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  organization Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  category     ProductCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, categoryId])
   @@index([organizationId])
@@ -214,51 +215,51 @@ model Capability {
 }
 
 model MachineAsset {
-  id              String       @id @default(cuid())
-  organizationId  String       @map("organization_id")
-  machineType     String       @map("machine_type")
-  brand           String?
-  quantity        Int          @default(1)
-  condition       String?      @default("BAIK")
-  createdAt       DateTime     @default(now()) @map("created_at")
-  updatedAt       DateTime     @updatedAt @map("updated_at")
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  machineType    String   @map("machine_type")
+  brand          String?
+  quantity       Int      @default(1)
+  condition      String?  @default("BAIK")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
 
-  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
   @@map("machine_assets")
 }
 
 model PortfolioItem {
-  id              String       @id @default(cuid())
-  organizationId  String       @map("organization_id")
+  id              String   @id @default(cuid())
+  organizationId  String   @map("organization_id")
   title           String
   description     String?
-  productType     String       @map("product_type")
-  clientType      String?      @map("client_type")
-  largestOrderQty Int?         @map("largest_order_qty")
-  imageUrl        String       @map("image_url")
-  createdAt       DateTime     @default(now()) @map("created_at")
-  updatedAt       DateTime     @updatedAt @map("updated_at")
+  productType     String   @map("product_type")
+  clientType      String?  @map("client_type")
+  largestOrderQty Int?     @map("largest_order_qty")
+  imageUrl        String   @map("image_url")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
-  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
   @@map("portfolio_items")
 }
 
 model OrgCertification {
-  id                String        @id @default(cuid())
-  organizationId    String        @map("organization_id")
-  certificationId   String        @map("certification_id")
-  certificateNumber String?       @map("certificate_number")
-  documentUrl       String?       @map("document_url")
-  validUntil        DateTime?     @map("valid_until")
-  createdAt         DateTime      @default(now()) @map("created_at")
-  updatedAt         DateTime      @updatedAt @map("updated_at")
+  id                String    @id @default(cuid())
+  organizationId    String    @map("organization_id")
+  certificationId   String    @map("certification_id")
+  certificateNumber String?   @map("certificate_number")
+  documentUrl       String?   @map("document_url")
+  validUntil        DateTime? @map("valid_until")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
 
-  organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  certification     Certification @relation(fields: [certificationId], references: [id], onDelete: Cascade)
+  organization  Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  certification Certification @relation(fields: [certificationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
   @@index([certificationId])
@@ -266,25 +267,25 @@ model OrgCertification {
 }
 
 model ScoringConfig {
-  id                  String   @id @default("default")
+  id                  String @id @default("default")
   // Readiness Weights (Total 100)
-  readinessLegalitas  Int      @default(20) @map("readiness_legalitas")
-  readinessKapasitas  Int      @default(20) @map("readiness_kapasitas")
-  readinessMutu       Int      @default(20) @map("readiness_mutu")
-  readinessRekamJejak Int      @default(20) @map("readiness_rekam_jejak")
-  readinessAdmin      Int      @default(10) @map("readiness_admin")
-  readinessFinansial  Int      @default(10) @map("readiness_finansial")
+  readinessLegalitas  Int    @default(20) @map("readiness_legalitas")
+  readinessKapasitas  Int    @default(20) @map("readiness_kapasitas")
+  readinessMutu       Int    @default(20) @map("readiness_mutu")
+  readinessRekamJejak Int    @default(20) @map("readiness_rekam_jejak")
+  readinessAdmin      Int    @default(10) @map("readiness_admin")
+  readinessFinansial  Int    @default(10) @map("readiness_finansial")
 
   // Matching Weights (Total 100)
-  matchingKategori    Int      @default(25) @map("matching_kategori")
-  matchingKapasitas   Int      @default(20) @map("matching_kapasitas")
-  matchingBahan       Int      @default(15) @map("matching_bahan")
-  matchingLeadTime    Int      @default(10) @map("matching_lead_time")
-  matchingLokasi      Int      @default(10) @map("matching_lokasi")
-  matchingReadiness   Int      @default(10) @map("matching_readiness")
-  matchingReputasi    Int      @default(10) @map("matching_reputasi")
+  matchingKategori  Int @default(25) @map("matching_kategori")
+  matchingKapasitas Int @default(20) @map("matching_kapasitas")
+  matchingBahan     Int @default(15) @map("matching_bahan")
+  matchingLeadTime  Int @default(10) @map("matching_lead_time")
+  matchingLokasi    Int @default(10) @map("matching_lokasi")
+  matchingReadiness Int @default(10) @map("matching_readiness")
+  matchingReputasi  Int @default(10) @map("matching_reputasi")
 
-  updatedAt           DateTime @updatedAt @map("updated_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("scoring_configs")
 }
@@ -321,14 +322,14 @@ model PlatformConfig {
 }
 
 model ReadinessSnapshot {
-  id              String       @id @default(cuid())
-  organizationId  String       @map("organization_id")
-  totalScore      Int          @default(0) @map("total_score")
-  tier            String       @default("TAHAP_AWAL")
-  componentScores Json         @map("component_scores")
-  calculatedAt    DateTime     @default(now()) @map("calculated_at")
+  id              String   @id @default(cuid())
+  organizationId  String   @map("organization_id")
+  totalScore      Int      @default(0) @map("total_score")
+  tier            String   @default("TAHAP_AWAL")
+  componentScores Json     @map("component_scores")
+  calculatedAt    DateTime @default(now()) @map("calculated_at")
 
-  organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId, calculatedAt(sort: Desc)])
   @@map("readiness_snapshots")
@@ -395,14 +396,17 @@ model Rfq {
   createdAt               DateTime          @default(now()) @map("created_at")
   updatedAt               DateTime          @updatedAt @map("updated_at")
 
-  industryOrg             Organization      @relation("IndustryRfqs", fields: [industryOrgId], references: [id], onDelete: Cascade)
-  items                   RfqItem[]
-  requirements            RfqRequirement[]
-  questions               RfqQuestion[]
-  addendums               RfqAddendum[]
-  invitations             RfqInvitation[]
-  lots                    RfqLot[]
-  matchEvents             MatchEvent[]
+  industryOrg         Organization         @relation("IndustryRfqs", fields: [industryOrgId], references: [id], onDelete: Cascade)
+  items               RfqItem[]
+  requirements        RfqRequirement[]
+  questions           RfqQuestion[]
+  addendums           RfqAddendum[]
+  invitations         RfqInvitation[]
+  lots                RfqLot[]
+  matchEvents         MatchEvent[]
+  quotations          Quotation[]
+  quotationShortlists QuotationShortlist[]
+  sampleRequests      SampleRequest[]
 
   @@index([industryOrgId])
   @@index([status])
@@ -411,45 +415,45 @@ model Rfq {
 }
 
 model RfqItem {
-  id                       String        @id @default(cuid())
-  rfqId                    String        @map("rfq_id")
+  id                       String   @id @default(cuid())
+  rfqId                    String   @map("rfq_id")
   name                     String
-  categoryId               String?       @map("category_id")
-  fabricType               String        @map("fabric_type")
-  gsmMin                   Int?          @map("gsm_min")
-  gsmMax                   Int?          @map("gsm_max")
+  categoryId               String?  @map("category_id")
+  fabricType               String   @map("fabric_type")
+  gsmMin                   Int?     @map("gsm_min")
+  gsmMax                   Int?     @map("gsm_max")
   color                    String
-  materialProvidedByBuyer  Boolean       @default(false) @map("material_provided_by_buyer")
-  techPackUrl              String?       @map("tech_pack_url")
-  referencePhotoUrl        String?       @map("reference_photo_url")
-  constructionNotes        String?       @map("construction_notes") @db.Text
-  decorationType           String?       @map("decoration_type")
-  decorationPlacement      String?       @map("decoration_placement")
-  decorationFileUrl        String?       @map("decoration_file_url")
-  labelPackingNotes        String?       @map("label_packing_notes")
-  quantityTolerancePercent Float?        @map("quantity_tolerance_percent")
-  dimensionTolerance       String?       @map("dimension_tolerance")
-  aqlStandard              String?       @map("aql_standard")
-  needLabTest              Boolean       @default(false) @map("need_lab_test")
-  totalQuantity            Int           @map("total_quantity")
-  createdAt                DateTime      @default(now()) @map("created_at")
-  updatedAt                DateTime      @updatedAt @map("updated_at")
+  materialProvidedByBuyer  Boolean  @default(false) @map("material_provided_by_buyer")
+  techPackUrl              String?  @map("tech_pack_url")
+  referencePhotoUrl        String?  @map("reference_photo_url")
+  constructionNotes        String?  @map("construction_notes") @db.Text
+  decorationType           String?  @map("decoration_type")
+  decorationPlacement      String?  @map("decoration_placement")
+  decorationFileUrl        String?  @map("decoration_file_url")
+  labelPackingNotes        String?  @map("label_packing_notes")
+  quantityTolerancePercent Float?   @map("quantity_tolerance_percent")
+  dimensionTolerance       String?  @map("dimension_tolerance")
+  aqlStandard              String?  @map("aql_standard")
+  needLabTest              Boolean  @default(false) @map("need_lab_test")
+  totalQuantity            Int      @map("total_quantity")
+  createdAt                DateTime @default(now()) @map("created_at")
+  updatedAt                DateTime @updatedAt @map("updated_at")
 
-  rfq                      Rfq           @relation(fields: [rfqId], references: [id], onDelete: Cascade)
-  sizes                    RfqItemSize[]
-  lotSizes                 RfqLotSize[]
+  rfq      Rfq           @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  sizes    RfqItemSize[]
+  lotSizes RfqLotSize[]
 
   @@index([rfqId])
   @@map("rfq_items")
 }
 
 model RfqItemSize {
-  id        String  @id @default(cuid())
-  rfqItemId String  @map("rfq_item_id")
+  id        String @id @default(cuid())
+  rfqItemId String @map("rfq_item_id")
   size      String
   quantity  Int
 
-  item      RfqItem @relation(fields: [rfqItemId], references: [id], onDelete: Cascade)
+  item RfqItem @relation(fields: [rfqItemId], references: [id], onDelete: Cascade)
 
   @@index([rfqItemId])
   @@map("rfq_item_sizes")
@@ -471,8 +475,10 @@ model RfqLot {
   createdAt          DateTime     @default(now()) @map("created_at")
   updatedAt          DateTime     @updatedAt @map("updated_at")
 
-  rfq                Rfq          @relation(fields: [rfqId], references: [id], onDelete: Cascade)
-  sizes              RfqLotSize[]
+  rfq            Rfq                  @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  sizes          RfqLotSize[]
+  shortlists     QuotationShortlist[]
+  sampleRequests SampleRequest[]
 
   @@unique([rfqId, name])
   @@index([rfqId])
@@ -480,14 +486,14 @@ model RfqLot {
 }
 
 model RfqLotSize {
-  id       String  @id @default(cuid())
-  rfqLotId String  @map("rfq_lot_id")
+  id        String @id @default(cuid())
+  rfqLotId  String @map("rfq_lot_id")
   rfqItemId String @map("rfq_item_id")
-  size     String
-  quantity Int
+  size      String
+  quantity  Int
 
-  lot      RfqLot  @relation(fields: [rfqLotId], references: [id], onDelete: Cascade)
-  item     RfqItem @relation(fields: [rfqItemId], references: [id], onDelete: Cascade)
+  lot  RfqLot  @relation(fields: [rfqLotId], references: [id], onDelete: Cascade)
+  item RfqItem @relation(fields: [rfqItemId], references: [id], onDelete: Cascade)
 
   @@index([rfqLotId])
   @@index([rfqItemId])
@@ -504,7 +510,7 @@ model MatchEvent {
   finalOutcome String?  @map("final_outcome")
   createdAt    DateTime @default(now()) @map("created_at")
 
-  rfq          Rfq      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  rfq Rfq @relation(fields: [rfqId], references: [id], onDelete: Cascade)
 
   @@index([rfqId])
   @@index([orgId])
@@ -538,30 +544,42 @@ enum QuotationLotStatus {
   REJECTED
 }
 
-model Quotation {
-  id                  String          @id @default(cuid())
-  rfqId               String          @map("rfq_id")
-  umkmOrgId           String          @map("umkm_org_id")
-  version             Int             @default(1)
-  validUntil          DateTime        @map("valid_until")
-  includePpn          Boolean         @default(false) @map("include_ppn")
-  leadTimeDays        Int             @map("lead_time_days")
-  allocatedCapacity   Int             @map("allocated_capacity")
-  fulfillableDate     DateTime        @map("fulfillable_date")
-  requestedTerms      Json?           @map("requested_terms")
-  shippingBearer      String?         @map("shipping_bearer")
-  rejectPolicy        String?         @map("reject_policy")
-  totalAmount         BigInt          @map("total_amount")
-  compliancePercent   Int             @default(100) @map("compliance_percent")
-  notes               String?         @db.Text
-  status              QuotationStatus @default(DRAFT)
-  createdAt           DateTime        @default(now()) @map("created_at")
-  updatedAt           DateTime        @updatedAt @map("updated_at")
+enum SampleRequestStatus {
+  REQUESTED
+  SUBMITTED
+  APPROVED
+  REJECTED
+  CANCELLED
+}
 
-  items               QuotationItem[]
-  extraCosts          QuotationExtraCost[]
-  compliances         QuotationCompliance[]
-  lots                QuotationLot[]
+model Quotation {
+  id                String          @id @default(cuid())
+  rfqId             String          @map("rfq_id")
+  umkmOrgId         String          @map("umkm_org_id")
+  version           Int             @default(1)
+  validUntil        DateTime        @map("valid_until")
+  includePpn        Boolean         @default(false) @map("include_ppn")
+  leadTimeDays      Int             @map("lead_time_days")
+  allocatedCapacity Int             @map("allocated_capacity")
+  fulfillableDate   DateTime        @map("fulfillable_date")
+  requestedTerms    Json?           @map("requested_terms")
+  shippingBearer    String?         @map("shipping_bearer")
+  rejectPolicy      String?         @map("reject_policy")
+  totalAmount       BigInt          @map("total_amount")
+  compliancePercent Int             @default(100) @map("compliance_percent")
+  notes             String?         @db.Text
+  status            QuotationStatus @default(DRAFT)
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  items          QuotationItem[]
+  extraCosts     QuotationExtraCost[]
+  compliances    QuotationCompliance[]
+  lots           QuotationLot[]
+  shortlists     QuotationShortlist[]
+  sampleRequests SampleRequest[]
+  rfq            Rfq                   @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  umkmOrg        Organization          @relation("UmkmQuotations", fields: [umkmOrgId], references: [id], onDelete: Cascade)
 
   @@index([rfqId])
   @@index([umkmOrgId])
@@ -569,29 +587,29 @@ model Quotation {
 }
 
 model QuotationItem {
-  id                  String    @id @default(cuid())
-  quotationId         String    @map("quotation_id")
-  rfqItemId           String    @map("rfq_item_id")
-  unitPrice           BigInt    @map("unit_price")
-  quantity            Int
-  offeredMaterial     String    @map("offered_material")
-  materialStatus      String    @map("material_status")
-  offeredDecoration   String?   @map("offered_decoration")
+  id                String  @id @default(cuid())
+  quotationId       String  @map("quotation_id")
+  rfqItemId         String  @map("rfq_item_id")
+  unitPrice         BigInt  @map("unit_price")
+  quantity          Int
+  offeredMaterial   String  @map("offered_material")
+  materialStatus    String  @map("material_status")
+  offeredDecoration String? @map("offered_decoration")
 
-  quotation           Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
 
   @@index([quotationId])
   @@map("quotation_items")
 }
 
 model QuotationExtraCost {
-  id          String    @id @default(cuid())
-  quotationId String    @map("quotation_id")
+  id          String @id @default(cuid())
+  quotationId String @map("quotation_id")
   name        String
   amount      BigInt
-  unit        String    @default("SEKALI")
+  unit        String @default("SEKALI")
 
-  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
 
   @@index([quotationId])
   @@map("quotation_extra_costs")
@@ -604,7 +622,7 @@ model QuotationCompliance {
   answer        ComplianceAnswer
   notes         String?          @db.Text
 
-  quotation     Quotation        @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
 
   @@index([quotationId])
   @@map("quotation_compliances")
@@ -623,11 +641,63 @@ model QuotationLot {
   status            QuotationLotStatus @default(SUBMITTED)
   score             Int?
 
-  quotation         Quotation          @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
 
   @@index([quotationId])
   @@index([rfqLotId])
   @@map("quotation_lots")
+}
+
+model QuotationShortlist {
+  id          String   @id @default(cuid())
+  rfqId       String   @map("rfq_id")
+  rfqLotId    String?  @map("rfq_lot_id")
+  quotationId String   @map("quotation_id")
+  umkmOrgId   String   @map("umkm_org_id")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  rfq       Rfq       @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  rfqLot    RfqLot?   @relation(fields: [rfqLotId], references: [id], onDelete: Cascade)
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@unique([rfqId, rfqLotId, quotationId])
+  @@index([rfqId])
+  @@index([rfqLotId])
+  @@index([umkmOrgId])
+  @@map("quotation_shortlists")
+}
+
+model SampleRequest {
+  id               String              @id @default(cuid())
+  rfqId            String              @map("rfq_id")
+  rfqLotId         String?             @map("rfq_lot_id")
+  quotationId      String              @map("quotation_id")
+  umkmOrgId        String              @map("umkm_org_id")
+  status           SampleRequestStatus @default(REQUESTED)
+  deadline         DateTime?
+  trackingNumber   String?             @map("tracking_number")
+  submittedAt      DateTime?           @map("submitted_at")
+  documentationUrl String?             @map("documentation_url")
+  notes            String?             @db.Text
+  materialScore    Int?
+  workmanshipScore Int?
+  sizeScore        Int?
+  finishingScore   Int?
+  decision         String?
+  decisionNote     String?             @db.Text
+  decidedAt        DateTime?           @map("decided_at")
+  createdAt        DateTime            @default(now()) @map("created_at")
+  updatedAt        DateTime            @updatedAt @map("updated_at")
+
+  rfq       Rfq       @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  rfqLot    RfqLot?   @relation(fields: [rfqLotId], references: [id], onDelete: Cascade)
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([rfqId])
+  @@index([rfqLotId])
+  @@index([quotationId])
+  @@index([umkmOrgId])
+  @@map("sample_requests")
 }
 
 model RfqRequirement {
@@ -637,23 +707,23 @@ model RfqRequirement {
   description String
   isMandatory Boolean @default(true) @map("is_mandatory")
 
-  rfq         Rfq     @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  rfq Rfq @relation(fields: [rfqId], references: [id], onDelete: Cascade)
 
   @@index([rfqId])
   @@map("rfq_requirements")
 }
 
 model RfqQuestion {
-  id         String       @id @default(cuid())
-  rfqId      String       @map("rfq_id")
-  askerOrgId String       @map("asker_org_id")
-  question   String       @db.Text
-  answer     String?      @db.Text
-  answeredAt DateTime?    @map("answered_at")
-  createdAt  DateTime     @default(now()) @map("created_at")
+  id         String    @id @default(cuid())
+  rfqId      String    @map("rfq_id")
+  askerOrgId String    @map("asker_org_id")
+  question   String    @db.Text
+  answer     String?   @db.Text
+  answeredAt DateTime? @map("answered_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
 
-  rfq        Rfq          @relation(fields: [rfqId], references: [id], onDelete: Cascade)
-  askerOrg   Organization @relation("RfqQuestionsAsked", fields: [askerOrgId], references: [id], onDelete: Cascade)
+  rfq      Rfq          @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  askerOrg Organization @relation("RfqQuestionsAsked", fields: [askerOrgId], references: [id], onDelete: Cascade)
 
   @@index([rfqId])
   @@index([askerOrgId])
@@ -668,7 +738,7 @@ model RfqAddendum {
   changes        Json?
   createdAt      DateTime @default(now()) @map("created_at")
 
-  rfq            Rfq      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  rfq Rfq @relation(fields: [rfqId], references: [id], onDelete: Cascade)
 
   @@unique([rfqId, addendumNumber])
   @@index([rfqId])
@@ -676,13 +746,13 @@ model RfqAddendum {
 }
 
 model RfqInvitation {
-  id        String       @id @default(cuid())
-  rfqId     String       @map("rfq_id")
-  umkmOrgId String       @map("umkm_org_id")
-  invitedAt DateTime     @default(now()) @map("invited_at")
+  id        String   @id @default(cuid())
+  rfqId     String   @map("rfq_id")
+  umkmOrgId String   @map("umkm_org_id")
+  invitedAt DateTime @default(now()) @map("invited_at")
 
-  rfq       Rfq          @relation(fields: [rfqId], references: [id], onDelete: Cascade)
-  umkmOrg   Organization @relation("RfqInvitations", fields: [umkmOrgId], references: [id], onDelete: Cascade)
+  rfq     Rfq          @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  umkmOrg Organization @relation("RfqInvitations", fields: [umkmOrgId], references: [id], onDelete: Cascade)
 
   @@unique([rfqId, umkmOrgId])
   @@index([rfqId])
