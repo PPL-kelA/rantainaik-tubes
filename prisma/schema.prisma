@@ -375,6 +375,7 @@ model Rfq {
   materialConsistencyRule String?           @map("material_consistency_rule")
   referenceStandard       Json?             @map("reference_standard")
   pricePolicy             String?           @map("price_policy")
+  allowBackupLot          Boolean           @default(false) @map("allow_backup_lot")
   needSample              Boolean           @default(false) @map("need_sample")
   sampleCostBearer        String?           @map("sample_cost_bearer")
   sampleCount             Int?              @map("sample_count")
@@ -400,6 +401,8 @@ model Rfq {
   questions               RfqQuestion[]
   addendums               RfqAddendum[]
   invitations             RfqInvitation[]
+  lots                    RfqLot[]
+  matchEvents             MatchEvent[]
 
   @@index([industryOrgId])
   @@index([status])
@@ -434,6 +437,7 @@ model RfqItem {
 
   rfq                      Rfq           @relation(fields: [rfqId], references: [id], onDelete: Cascade)
   sizes                    RfqItemSize[]
+  lotSizes                 RfqLotSize[]
 
   @@index([rfqId])
   @@map("rfq_items")
@@ -449,6 +453,181 @@ model RfqItemSize {
 
   @@index([rfqItemId])
   @@map("rfq_item_sizes")
+}
+
+enum RfqLotStatus {
+  OPEN
+  WON
+  EMPTY
+}
+
+model RfqLot {
+  id                 String       @id @default(cuid())
+  rfqId              String       @map("rfq_id")
+  name               String
+  qtyTotal           Int          @map("qty_total")
+  targetDeliveryDate DateTime?    @map("target_delivery_date")
+  status             RfqLotStatus @default(OPEN)
+  createdAt          DateTime     @default(now()) @map("created_at")
+  updatedAt          DateTime     @updatedAt @map("updated_at")
+
+  rfq                Rfq          @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  sizes              RfqLotSize[]
+
+  @@unique([rfqId, name])
+  @@index([rfqId])
+  @@map("rfq_lots")
+}
+
+model RfqLotSize {
+  id       String  @id @default(cuid())
+  rfqLotId String  @map("rfq_lot_id")
+  rfqItemId String @map("rfq_item_id")
+  size     String
+  quantity Int
+
+  lot      RfqLot  @relation(fields: [rfqLotId], references: [id], onDelete: Cascade)
+  item     RfqItem @relation(fields: [rfqItemId], references: [id], onDelete: Cascade)
+
+  @@index([rfqLotId])
+  @@index([rfqItemId])
+  @@map("rfq_lot_sizes")
+}
+
+model MatchEvent {
+  id           String   @id @default(cuid())
+  rfqId        String   @map("rfq_id")
+  orgId        String   @map("org_id")
+  score        Int
+  breakdown    Json
+  reasons      Json
+  finalOutcome String?  @map("final_outcome")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  rfq          Rfq      @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+
+  @@index([rfqId])
+  @@index([orgId])
+  @@map("match_events")
+}
+
+enum QuotationStatus {
+  DRAFT
+  SUBMITTED
+  NEEDS_CONFIRMATION
+  SHORTLISTED
+  REVISION_REQUESTED
+  RESUBMITTED
+  ACCEPTED
+  REJECTED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum ComplianceAnswer {
+  SESUAI
+  ALTERNATIF
+  TIDAK_SESUAI
+}
+
+enum QuotationLotStatus {
+  SUBMITTED
+  SHORTLISTED
+  WON
+  BACKUP
+  REJECTED
+}
+
+model Quotation {
+  id                  String          @id @default(cuid())
+  rfqId               String          @map("rfq_id")
+  umkmOrgId           String          @map("umkm_org_id")
+  version             Int             @default(1)
+  validUntil          DateTime        @map("valid_until")
+  includePpn          Boolean         @default(false) @map("include_ppn")
+  leadTimeDays        Int             @map("lead_time_days")
+  allocatedCapacity   Int             @map("allocated_capacity")
+  fulfillableDate     DateTime        @map("fulfillable_date")
+  requestedTerms      Json?           @map("requested_terms")
+  shippingBearer      String?         @map("shipping_bearer")
+  rejectPolicy        String?         @map("reject_policy")
+  totalAmount         BigInt          @map("total_amount")
+  compliancePercent   Int             @default(100) @map("compliance_percent")
+  notes               String?         @db.Text
+  status              QuotationStatus @default(DRAFT)
+  createdAt           DateTime        @default(now()) @map("created_at")
+  updatedAt           DateTime        @updatedAt @map("updated_at")
+
+  items               QuotationItem[]
+  extraCosts          QuotationExtraCost[]
+  compliances         QuotationCompliance[]
+  lots                QuotationLot[]
+
+  @@index([rfqId])
+  @@index([umkmOrgId])
+  @@map("quotations")
+}
+
+model QuotationItem {
+  id                  String    @id @default(cuid())
+  quotationId         String    @map("quotation_id")
+  rfqItemId           String    @map("rfq_item_id")
+  unitPrice           BigInt    @map("unit_price")
+  quantity            Int
+  offeredMaterial     String    @map("offered_material")
+  materialStatus      String    @map("material_status")
+  offeredDecoration   String?   @map("offered_decoration")
+
+  quotation           Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId])
+  @@map("quotation_items")
+}
+
+model QuotationExtraCost {
+  id          String    @id @default(cuid())
+  quotationId String    @map("quotation_id")
+  name        String
+  amount      BigInt
+  unit        String    @default("SEKALI")
+
+  quotation   Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId])
+  @@map("quotation_extra_costs")
+}
+
+model QuotationCompliance {
+  id            String           @id @default(cuid())
+  quotationId   String           @map("quotation_id")
+  requirementId String           @map("requirement_id")
+  answer        ComplianceAnswer
+  notes         String?          @db.Text
+
+  quotation     Quotation        @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId])
+  @@map("quotation_compliances")
+}
+
+model QuotationLot {
+  id                String             @id @default(cuid())
+  quotationId       String             @map("quotation_id")
+  rfqLotId          String             @map("rfq_lot_id")
+  unitPrice         BigInt             @map("unit_price")
+  leadTimeDays      Int                @map("lead_time_days")
+  allocatedCapacity Int                @map("allocated_capacity")
+  materialSource    String             @map("material_source")
+  willingEqualPrice Boolean            @default(false) @map("willing_equal_price")
+  willingExtraLot   Boolean            @default(false) @map("willing_extra_lot")
+  status            QuotationLotStatus @default(SUBMITTED)
+  score             Int?
+
+  quotation         Quotation          @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+
+  @@index([quotationId])
+  @@index([rfqLotId])
+  @@map("quotation_lots")
 }
 
 model RfqRequirement {
