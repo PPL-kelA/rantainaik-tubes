@@ -30,6 +30,10 @@ export async function findRfqById(id: string) {
         },
         orderBy: { createdAt: "asc" },
       },
+      lots: {
+        include: { sizes: true },
+        orderBy: { createdAt: "asc" },
+      },
       requirements: {
         orderBy: { id: "asc" },
       },
@@ -73,6 +77,10 @@ export async function findRfqByNumber(rfqNumber: string) {
             orderBy: { id: "asc" },
           },
         },
+        orderBy: { createdAt: "asc" },
+      },
+      lots: {
+        include: { sizes: true },
         orderBy: { createdAt: "asc" },
       },
       requirements: {

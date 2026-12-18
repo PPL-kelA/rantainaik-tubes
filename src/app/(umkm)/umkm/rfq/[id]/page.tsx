@@ -77,6 +77,16 @@ export default async function UmkmRfqDetailPage({
     indicativeBudget: rfq.indicativeBudget
       ? Number(rfq.indicativeBudget)
       : null,
+    referenceStandard:
+      rfq.referenceStandard && typeof rfq.referenceStandard === "object"
+        ? (rfq.referenceStandard as {
+            goldenSampleType?: string;
+            dimensionTolerance?: string;
+            colorReference?: string;
+            aqlStandard?: string;
+          })
+        : null,
+    lots: rfq.lots ?? [],
     qaDeadline: rfq.qaDeadline?.toISOString() || null,
     quotationDeadline: rfq.quotationDeadline.toISOString(),
     targetDeliveryDate: rfq.targetDeliveryDate.toISOString(),
