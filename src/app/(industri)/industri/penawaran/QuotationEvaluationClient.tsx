@@ -11,6 +11,7 @@ import {
   Layers,
 } from "lucide-react";
 import { Button, PageHeader, SearchBar, StatusBadge } from "@/components/ui";
+import { setLotAwardAction, toggleShortlistAction } from "@/modules/quotations/evaluation-actions";
 
 export interface QuotationEvaluationItem {
   id: string;
@@ -37,6 +38,7 @@ export interface QuotationEvaluationItem {
   status: "SUBMITTED" | "REVISION_REQUESTED" | "ACCEPTED" | "REJECTED";
   revisionNote?: string | null;
   sampleOffered: boolean;
+  shortlisted?: boolean;
   submittedAt: string;
 }
 
@@ -105,6 +107,23 @@ export function QuotationEvaluationClient({
     REJECTED: quotations.filter((q) => q.status === "REJECTED").length,
   };
 
+  const handleToggleShortlist = async (item: QuotationEvaluationItem) => {
+    const shortlisted = !item.shortlisted;
+    const result = await toggleShortlistAction({
+      rfqId: item.rfqId,
+      rfqLotId: null,
+      quotationId: item.id,
+      umkmOrgId: item.umkmOrg.id,
+      shortlisted,
+    });
+    if (!result.success) {
+      setActionNotice(result.error ?? "Gagal mengubah shortlist.");
+      return;
+    }
+    setQuotations((prev) => prev.map((q) => q.id === item.id ? { ...q, shortlisted } : q));
+    setActionNotice(shortlisted ? "UMKM ditambahkan ke shortlist." : "UMKM dihapus dari shortlist.");
+  };
+
   const handleRequestRevision = (e: React.FormEvent) => {
     e.preventDefault();
     if (!revisionModalItem || !revisionNoteInput.trim()) return;
@@ -129,7 +148,22 @@ export function QuotationEvaluationClient({
     setTimeout(() => setActionNotice(null), 3500);
   };
 
-  const handleAcceptQuotation = (item: QuotationEvaluationItem) => {
+  const handleAcceptQuotation = async (item: QuotationEvaluationItem) => {
+    if (item.allocationMode === "LOT") {
+      setActionNotice("Penetapan pemenang LOT harus dipilih pada papan alokasi lot.");
+      return;
+    }
+
+    const result = await setLotAwardAction({
+      rfqId: item.rfqId,
+      quotationId: item.id,
+      status: "WON",
+    });
+    if (!result.success) {
+      setActionNotice(result.error ?? "Gagal menetapkan pemenang.");
+      return;
+    }
+
     setQuotations((prev) =>
       prev.map((q) => (q.id === item.id ? { ...q, status: "ACCEPTED" } : q))
     );
@@ -426,6 +460,14 @@ export function QuotationEvaluationClient({
                   <div className="md:col-span-3 flex flex-col gap-2 justify-end">
                     {item.status === "SUBMITTED" && (
                       <>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => handleToggleShortlist(item)}
+                          className="w-full text-xs rounded-[4px]"
+                        >
+                          {item.shortlisted ? "Hapus dari Shortlist" : "Tambah ke Shortlist"}
+                        </Button>
                         <Button
                           variant="default"
                           size="sm"
