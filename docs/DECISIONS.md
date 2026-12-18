@@ -30,3 +30,6 @@ Format: `D-nomor | tanggal | keputusan | alasan | dampak`
 - Batas jumlah lot, qty minimum lot, jendela waktu final
 - Matriks kompensasi pembatalan final
 - Apakah pembeli korporasi menerima pendanaan penuh di muka atau perlu termin
+
+## 2026-12-18 — Semantik "Bagi sesuai proporsi" (change_after_demo item 2)
+Diputuskan oleh user: mode proporsi = pembagian per ukuran merata ke semua lot, sisa pembagian dialokasikan ke lot awal (lot awal dapat ceil, lot akhir floor). Secara matematis dekat dengan "Bagi rata" (`splitIntoLots`); keduanya diimplementasi terpisah (`splitIntoLotsProportional`) agar label tombol jujur dan semantik bisa berbeda di masa depan. Tidak mengubah spec.
