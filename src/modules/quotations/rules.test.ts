@@ -73,7 +73,9 @@ describe("PBI-146, PBI-147, PBI-149: Aturan Penawaran (Q-01..Q-11)", () => {
     const afterDeadline = new Date("2026-11-26T00:00:01Z");
     const res = validateQuotation(baseInput, afterDeadline);
     expect(res.isValid).toBe(false);
-    expect(res.errors.some((e) => e.includes("tenggat"))).toBe(true);
+    expect(res.errors).toContain(
+      "Tenggat penawaran sudah lewat, penawaran terkunci (Q-05)"
+    );
   });
 
   it("Lead time melewati target dan kapasitas > 100% adalah peringatan, bukan penolakan (Q-06, Q-08)", () => {

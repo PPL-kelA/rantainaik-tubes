@@ -55,6 +55,87 @@ export interface LotValidationResult {
 
 const LOT_NAMES = ["A", "B", "C", "D", "E", "F"];
 
+// Balance lot totals while keeping consecutive size allocations consistent.
+function getRemainderCombinations(
+  remaining: number[],
+  count: number
+): number[][] {
+  const combinations: number[][] = [];
+
+  function choose(start: number, selected: number[]) {
+    if (selected.length === count) {
+      combinations.push([...selected]);
+      return;
+    }
+
+    for (let index = start; index < remaining.length; index++) {
+      if (remaining[index] === 0) continue;
+      selected.push(index);
+      choose(index + 1, selected);
+      selected.pop();
+    }
+  }
+
+  choose(0, []);
+  return combinations;
+}
+
+function distributeRemainders(remainders: number[], lotCount: number) {
+  const totalRemainder = remainders.reduce(
+    (sum, remainder) => sum + remainder,
+    0
+  );
+  const remaining = new Array<number>(lotCount).fill(
+    Math.floor(totalRemainder / lotCount)
+  );
+  for (let index = 0; index < totalRemainder % lotCount; index++) {
+    remaining[index] += 1;
+  }
+
+  const allocations = remainders.map(() => [] as number[]);
+
+  function allocate(row: number, previous: number[]): boolean {
+    if (row === remainders.length) {
+      return remaining.every((quantity) => quantity === 0);
+    }
+
+    const remainder = remainders[row];
+    if (remainder === 0) return allocate(row + 1, previous);
+
+    const combinations = getRemainderCombinations(remaining, remainder);
+    combinations.sort((a, b) => {
+      const overlapA = a.filter((index) => previous.includes(index)).length;
+      const overlapB = b.filter((index) => previous.includes(index)).length;
+      if (overlapA !== overlapB) return overlapB - overlapA;
+      for (let index = 0; index < a.length; index++) {
+        if (a[index] !== b[index]) return a[index] - b[index];
+      }
+      return 0;
+    });
+
+    for (const combination of combinations) {
+      for (const index of combination) remaining[index] -= 1;
+
+      const rowsLeft = remainders.length - row - 1;
+      const canFinish = remaining.every((quantity) => quantity <= rowsLeft);
+      if (canFinish) {
+        allocations[row] = combination;
+        if (allocate(row + 1, combination)) return true;
+      }
+
+      for (const index of combination) remaining[index] += 1;
+    }
+
+    return false;
+  }
+
+  if (!allocate(0, [])) {
+    throw new Error("Sisa ukuran tidak dapat dibagi rata ke lot");
+  }
+
+  return allocations;
+}
+
 /**
  * Membagi rincian ukuran menjadi `lotCount` lot secara proporsional tanpa pecahan,
  * menjaga total per ukuran dan menyeimbangkan total qty antar lot.
@@ -72,22 +153,14 @@ export function splitIntoLots(
     qtyTotal: 0,
     sizes: [],
   }));
+  const remainders = sizes.map((itemSize) => itemSize.quantity % lotCount);
+  const remainderAllocations = distributeRemainders(remainders, lotCount);
 
-  for (const itemSize of sizes) {
+  for (const [sizeIndex, itemSize] of sizes.entries()) {
     const base = Math.floor(itemSize.quantity / lotCount);
-    const remainder = itemSize.quantity % lotCount;
-
     const allocations = new Array<number>(lotCount).fill(base);
-
-    if (remainder > 0) {
-      // Berikan sisa ke lot dengan qtyTotal terkecil agar total tiap lot seimbang
-      const indicesByTotal = lots
-        .map((lot, idx) => ({ idx, total: lot.qtyTotal }))
-        .sort((a, b) => a.total - b.total || a.idx - b.idx);
-
-      for (let r = 0; r < remainder; r++) {
-        allocations[indicesByTotal[r].idx] += 1;
-      }
+    for (const lotIndex of remainderAllocations[sizeIndex]) {
+      allocations[lotIndex] += 1;
     }
 
     for (let i = 0; i < lotCount; i++) {
