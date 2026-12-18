@@ -1,6 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import {
+  splitIntoLots,
+  validateLotAllocation,
+  type LotSplitResult,
+  type MaterialConsistencyRule,
+  type LotPricePolicy,
+  type ReferenceStandard,
+} from "@/modules/rfq/lot-rules";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -95,6 +103,46 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
   const [allocationMode, setAllocationMode] = useState<"TUNGGAL" | "LOT">(
     "TUNGGAL"
   );
+  const [lotCount, setLotCount] = useState<number>(4);
+  const [lots, setLots] = useState<LotSplitResult[]>([]);
+  const [maxLotsPerUmkm, setMaxLotsPerUmkm] = useState<number>(1);
+  const [materialConsistencyRule, setMaterialConsistencyRule] =
+    useState<MaterialConsistencyRule>("SATU_SUMBER");
+  const [goldenSampleType, setGoldenSampleType] = useState<
+    ReferenceStandard["goldenSampleType"]
+  >("TECH_PACK_AND_SAMPLE");
+  const [dimensionTolerance, setDimensionTolerance] = useState("±1 cm");
+  const [colorReference, setColorReference] = useState("KTC-140-NVY");
+  const [aqlStandard, setAqlStandard] = useState("2.5");
+  const [pricePolicy, setPricePolicy] = useState<LotPricePolicy>("PAY_AS_BID");
+  const [allowBackupLot, setAllowBackupLot] = useState(true);
+
+  const handleAutoSplitLots = (count: number) => {
+    const primaryItem = items[0];
+    if (!primaryItem) return;
+    setLotCount(count);
+    setLots(splitIntoLots(primaryItem.sizes, count));
+  };
+
+  const handleLotCellChange = (
+    lotIdx: number,
+    sizeName: string,
+    newQty: number
+  ) => {
+    setLots((prev) =>
+      prev.map((lot, idx) => {
+        if (idx !== lotIdx) return lot;
+        const updatedSizes = lot.sizes.map((s) =>
+          s.size === sizeName ? { ...s, quantity: Math.max(0, newQty) } : s
+        );
+        return {
+          ...lot,
+          sizes: updatedSizes,
+          qtyTotal: updatedSizes.reduce((sum, s) => sum + s.quantity, 0),
+        };
+      })
+    );
+  };
 
   // Step 5: Syarat
   const [needNib, setNeedNib] = useState(true);
@@ -229,6 +277,21 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
       visibility,
       contextDescription,
       allocationMode,
+      maxLotsPerUmkm: allocationMode === "LOT" ? maxLotsPerUmkm : 1,
+      materialConsistencyRule:
+        allocationMode === "LOT" ? materialConsistencyRule : null,
+      referenceStandard:
+        allocationMode === "LOT"
+          ? {
+              goldenSampleType,
+              dimensionTolerance,
+              colorReference,
+              aqlStandard,
+            }
+          : null,
+      pricePolicy: allocationMode === "LOT" ? pricePolicy : null,
+      allowBackupLot: allocationMode === "LOT" ? allowBackupLot : false,
+      lots: allocationMode === "LOT" ? lots : [],
       needSample,
       sampleCostBearer,
       sampleCount,
@@ -742,20 +805,301 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                   </p>
                 </div>
 
-                <div className="rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] p-4 text-xs opacity-70">
+                <div
+                  onClick={() => {
+                    setAllocationMode("LOT");
+                    if (lots.length === 0) {
+                      handleAutoSplitLots(lotCount);
+                    }
+                  }}
+                  className={`cursor-pointer rounded border p-4 text-xs ${
+                    allocationMode === "LOT"
+                      ? "border-[#1D4ED8] bg-[#EFF6FF] text-[#1E40AF]"
+                      : "border-[#E5E7EB] bg-white"
+                  }`}
+                >
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-[#9CA3AF]">
-                      Bagi per Lot (Split Award: 2-4 Lot)
+                    <span className="font-bold text-sm text-[#111827]">
+                      Bagi per Lot (Split Award: 2–4 Lot)
                     </span>
-                    <span className="rounded-full bg-[#E5E7EB] px-2 py-0.5 text-[10px] font-bold text-[#6B7280]">
-                      Tersedia di Tahap 8
-                    </span>
+                    {allocationMode === "LOT" && (
+                      <CheckCircle2 className="h-4 w-4 text-[#1D4ED8]" />
+                    )}
                   </div>
-                  <p className="mt-1 text-xs text-[#9CA3AF]">
+                  <p className="mt-1 text-xs text-[#6B7280]">
                     Membagi pesanan skala besar ke beberapa UMKM secara paralel
-                    dengan standar konsistensi bahan acuan bersama.
+                    dengan standar konsistensi bahan dan acuan bersama.
                   </p>
                 </div>
+
+                {allocationMode === "LOT" && (
+                  <div className="space-y-4 rounded border border-[#E5E7EB] bg-white p-4 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <label className="font-semibold text-[#111827]">
+                          Jumlah Lot:
+                        </label>
+                        {[2, 3, 4].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => handleAutoSplitLots(n)}
+                            className={`rounded border px-2.5 py-1 text-xs font-medium ${
+                              lotCount === n
+                                ? "border-[#1D4ED8] bg-[#1D4ED8] text-white"
+                                : "border-[#8B93A1] bg-white text-[#111827]"
+                            }`}
+                          >
+                            {n} Lot
+                          </button>
+                        ))}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleAutoSplitLots(lotCount)}
+                          className="rounded border border-[#8B93A1] bg-white px-2.5 py-1 text-xs font-medium text-[#111827] hover:bg-[#F3F4F6]"
+                        >
+                          Bagi rata
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleAutoSplitLots(lotCount)}
+                          className="rounded border border-[#8B93A1] bg-white px-2.5 py-1 text-xs font-medium text-[#111827] hover:bg-[#F3F4F6]"
+                        >
+                          Bagi sesuai proporsi
+                        </button>
+                      </div>
+                    </div>
+
+                    {lots.length > 0 && (
+                      <div className="overflow-x-auto border border-[#E5E7EB]">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-[#E5E7EB] bg-[#F9FAFB] text-[#374151]">
+                            <tr>
+                              <th className="px-3 py-2 font-semibold">Lot</th>
+                              {lots[0].sizes.map((s) => (
+                                <th
+                                  key={s.size}
+                                  className="px-3 py-2 font-semibold"
+                                >
+                                  {s.size}
+                                </th>
+                              ))}
+                              <th className="px-3 py-2 font-semibold">Total</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-[#E5E7EB]">
+                            {lots.map((lot, lotIdx) => (
+                              <tr key={lot.name}>
+                                <td className="px-3 py-2 font-semibold text-[#111827]">
+                                  Lot {lot.name}
+                                </td>
+                                {lot.sizes.map((s) => (
+                                  <td key={s.size} className="px-2 py-1.5">
+                                    <input
+                                      type="number"
+                                      min={0}
+                                      value={s.quantity}
+                                      onChange={(e) =>
+                                        handleLotCellChange(
+                                          lotIdx,
+                                          s.size,
+                                          Number(e.target.value)
+                                        )
+                                      }
+                                      className="w-16 rounded border border-[#8B93A1] px-2 py-1 text-xs"
+                                    />
+                                  </td>
+                                ))}
+                                <td className="px-3 py-2 font-bold text-[#111827]">
+                                  {lot.qtyTotal} pcs
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
+                    {(() => {
+                      const totalItemQty = items[0]?.totalQuantity ?? 0;
+                      const lotCheck = validateLotAllocation({
+                        allocationMode: "LOT",
+                        totalItemQuantity: totalItemQty,
+                        maxLotsPerUmkm,
+                        materialConsistencyRule,
+                        referenceStandard: {
+                          goldenSampleType,
+                          dimensionTolerance,
+                          colorReference,
+                          aqlStandard,
+                        },
+                        pricePolicy,
+                        lots,
+                      });
+                      const sumLots = lots.reduce((s, l) => s + l.qtyTotal, 0);
+                      return (
+                        <div className="space-y-1.5">
+                          <div
+                            className={`rounded border px-3 py-2 text-xs font-medium ${
+                              sumLots === totalItemQty
+                                ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
+                                : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
+                            }`}
+                          >
+                            Total alokasi lot: {sumLots} / {totalItemQty} pcs
+                          </div>
+                          {lotCheck.errors.map((err, i) => (
+                            <p key={i} className="text-xs text-[#991B1B]">
+                              • {err}
+                            </p>
+                          ))}
+                          {lotCheck.warnings.map((w, i) => (
+                            <p key={i} className="text-xs text-[#92400E]">
+                              • {w}
+                            </p>
+                          ))}
+                        </div>
+                      );
+                    })()}
+
+                    <div className="grid grid-cols-1 gap-3 border-t border-[#E5E7EB] pt-3 sm:grid-cols-2">
+                      <div>
+                        <label className="mb-1 block font-semibold text-[#111827]">
+                          Maks. Lot per UMKM
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={lotCount}
+                          value={maxLotsPerUmkm}
+                          onChange={(e) =>
+                            setMaxLotsPerUmkm(Number(e.target.value))
+                          }
+                          className="w-full rounded border border-[#8B93A1] px-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-semibold text-[#111827]">
+                          Aturan Konsistensi Bahan
+                        </label>
+                        <select
+                          value={materialConsistencyRule}
+                          onChange={(e) =>
+                            setMaterialConsistencyRule(
+                              e.target.value as MaterialConsistencyRule
+                            )
+                          }
+                          className="w-full rounded border border-[#8B93A1] px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="DISEDIAKAN_PEMBELI">
+                            Disediakan Pembeli (CMT)
+                          </option>
+                          <option value="SATU_SUMBER">
+                            Satu Sumber / Kode Kain Tertentu
+                          </option>
+                          <option value="BEBAS_DENGAN_TOLERANSI">
+                            Bebas dengan Toleransi
+                          </option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-semibold text-[#111827]">
+                          Standar Acuan (Golden Sample)
+                        </label>
+                        <select
+                          value={goldenSampleType}
+                          onChange={(e) =>
+                            setGoldenSampleType(
+                              e.target
+                                .value as ReferenceStandard["goldenSampleType"]
+                            )
+                          }
+                          className="w-full rounded border border-[#8B93A1] px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="TECH_PACK_AND_SAMPLE">
+                            Tech Pack Terkunci + Sampel Fisik
+                          </option>
+                          <option value="TECH_PACK_LOCKED">
+                            Tech Pack Terkunci
+                          </option>
+                          <option value="PHYSICAL_SAMPLE">
+                            Sampel Fisik Pembeli
+                          </option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-semibold text-[#111827]">
+                          Kebijakan Harga Antar-Lot
+                        </label>
+                        <select
+                          value={pricePolicy}
+                          onChange={(e) =>
+                            setPricePolicy(e.target.value as LotPricePolicy)
+                          }
+                          className="w-full rounded border border-[#8B93A1] px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="PAY_AS_BID">
+                            Pay-As-Bid (Sesuai Tawaran)
+                          </option>
+                          <option value="HARGA_DISAMAKAN">
+                            Harga Disamakan (Terendah)
+                          </option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-semibold text-[#111827]">
+                          Toleransi Dimensi
+                        </label>
+                        <input
+                          type="text"
+                          value={dimensionTolerance}
+                          onChange={(e) =>
+                            setDimensionTolerance(e.target.value)
+                          }
+                          className="w-full rounded border border-[#8B93A1] px-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-semibold text-[#111827]">
+                          Acuan Warna / Kode Kain
+                        </label>
+                        <input
+                          type="text"
+                          value={colorReference}
+                          onChange={(e) => setColorReference(e.target.value)}
+                          className="w-full rounded border border-[#8B93A1] px-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block font-semibold text-[#111827]">
+                          Standar AQL
+                        </label>
+                        <input
+                          type="text"
+                          value={aqlStandard}
+                          onChange={(e) => setAqlStandard(e.target.value)}
+                          className="w-full rounded border border-[#8B93A1] px-2.5 py-1.5 text-xs"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 pt-5">
+                        <input
+                          id="allowBackupLot"
+                          type="checkbox"
+                          checked={allowBackupLot}
+                          onChange={(e) => setAllowBackupLot(e.target.checked)}
+                        />
+                        <label
+                          htmlFor="allowBackupLot"
+                          className="font-semibold text-[#111827]"
+                        >
+                          Siapkan Lot Backup (Runner-up)
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           )}

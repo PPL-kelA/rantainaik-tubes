@@ -40,3 +40,4 @@ storage/
 tests/e2e/fixtures/
 yarn-debug.log*
 yarn-error.log*
+tests/selenium/

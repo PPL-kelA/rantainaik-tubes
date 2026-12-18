@@ -2,11 +2,12 @@
 
 > File ini adalah **memori bersama** antar sesi dan antar akun. Agen membacanya di awal sesi dan memperbaruinya di akhir sesi (`/handoff`). Tulis ringkas dan konkret.
 
-**Terakhir diperbarui:** 2026-11-16, oleh: Hermes (merge origin/main ke high-security-audit)
-**Branch aktif:** high-security-audit
-**Fase / sprint:** Security audit F1-F3 + Redesain Homepage Publik R3 (PBI-107)
+**Terakhir diperbarui:** 2026-12-18, oleh: Copilot Divanda (perbaikan CI di branch `feat/pbi-137-139-lot-matching-quotation`)
+**Branch aktif:** feat/pbi-137-139-lot-matching-quotation
+**Fase / sprint:** T8–T10 (PBI-137 s.d. PBI-139) — Skema, Rules, Unit Test, & UI Wizard Lot
 
 ## Status ringkas
+- **Perbaikan CI PBI-140/PBI-146**: pembagian sisa qty lot diseimbangkan secara global agar contoh RFQ-0008 cocok dengan spec; tes Q-05 kini memeriksa pesan tenggat sesuai kapitalisasi. Verifikasi: 115/115 unit test lulus, typecheck dan lint pada file terkait lulus.
 - **Audit keamanan scoped (kebocoran data) dijalankan** — laporan: `~/security-audit-skill/rantainaik-tubes/run-1/REPORT.md`. Diperbaiki: F1 guard ADMIN di `verifyUserAction`/`suspendUserAction` (src/modules/auth/actions.ts); F2 ownership check detail RFQ industri via `canViewIndustryRfq` (src/modules/rfq/ownership.ts, dipakai di src/app/(industri)/industri/rfq/[id]/page.tsx); F3 `answerQuestion` kini verifikasi pemilik RFQ via `repo.findRfqByQuestionId` (src/modules/rfq/service.ts, repo.ts). 11 unit test baru; suite 88 test lulus.
 - **Belum diperbaiki (temuan audit)**: F4 login tanpa cek status akun (SUSPENDED bisa masuk, sesi lama tak diputus); F5 `uploadDocumentAction` menerima organizationId dari formData client; F6 reset token plaintext + console.log + dikembalikan service.
 - **Redesain Homepage Publik R3 (PBI-107) Selesai 100%** (digabung dari main):
