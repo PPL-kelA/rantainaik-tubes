@@ -74,7 +74,11 @@ describe("PBI-143: RuleBasedMatchingProvider (Spec 7.6)", () => {
       const res = passesMandatoryFilters(baseRfq, {
         ...baseCandidate,
         capabilities: [
-          { ...baseCandidate.capabilities[0], categoryId: "cat-lain", parentCategoryId: "cat-lain" },
+          {
+            ...baseCandidate.capabilities[0],
+            categoryId: "cat-lain",
+            parentCategoryId: "cat-lain",
+          },
         ],
       });
       expect(res.passed).toBe(false);
@@ -83,7 +87,9 @@ describe("PBI-143: RuleBasedMatchingProvider (Spec 7.6)", () => {
     it("Filter 3: Gagal jika kapasitas bulanan < kebutuhan RFQ", () => {
       const res = passesMandatoryFilters(baseRfq, {
         ...baseCandidate,
-        capabilities: [{ ...baseCandidate.capabilities[0], monthlyCapacity: 150 }],
+        capabilities: [
+          { ...baseCandidate.capabilities[0], monthlyCapacity: 150 },
+        ],
       });
       expect(res.passed).toBe(false);
     });
@@ -99,7 +105,9 @@ describe("PBI-143: RuleBasedMatchingProvider (Spec 7.6)", () => {
     it("Filter 5: Gagal jika tidak menguasai dekorasi yang diminta", () => {
       const res = passesMandatoryFilters(baseRfq, {
         ...baseCandidate,
-        capabilities: [{ ...baseCandidate.capabilities[0], decorations: ["SABLON"] }],
+        capabilities: [
+          { ...baseCandidate.capabilities[0], decorations: ["SABLON"] },
+        ],
       });
       expect(res.passed).toBe(false);
     });
@@ -107,7 +115,9 @@ describe("PBI-143: RuleBasedMatchingProvider (Spec 7.6)", () => {
     it("Filter 6: Gagal jika tidak menguasai bahan (kecuali bahan disediakan pembeli)", () => {
       const res = passesMandatoryFilters(baseRfq, {
         ...baseCandidate,
-        capabilities: [{ ...baseCandidate.capabilities[0], fabrics: ["Fleece"] }],
+        capabilities: [
+          { ...baseCandidate.capabilities[0], fabrics: ["Fleece"] },
+        ],
       });
       expect(res.passed).toBe(false);
 
@@ -115,7 +125,9 @@ describe("PBI-143: RuleBasedMatchingProvider (Spec 7.6)", () => {
         { ...baseRfq, materialProvidedByBuyer: true },
         {
           ...baseCandidate,
-          capabilities: [{ ...baseCandidate.capabilities[0], fabrics: ["Fleece"] }],
+          capabilities: [
+            { ...baseCandidate.capabilities[0], fabrics: ["Fleece"] },
+          ],
         }
       );
       expect(resCmt.passed).toBe(true);
@@ -132,7 +144,9 @@ describe("PBI-143: RuleBasedMatchingProvider (Spec 7.6)", () => {
     it("Filter 8: Gagal jika area layanan tidak mencakup lokasi pengiriman", () => {
       const res = passesMandatoryFilters(baseRfq, {
         ...baseCandidate,
-        capabilities: [{ ...baseCandidate.capabilities[0], serviceAreas: ["Surabaya"] }],
+        capabilities: [
+          { ...baseCandidate.capabilities[0], serviceAreas: ["Surabaya"] },
+        ],
       });
       expect(res.passed).toBe(false);
     });

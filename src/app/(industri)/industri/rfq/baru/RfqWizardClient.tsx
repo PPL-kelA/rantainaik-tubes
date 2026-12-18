@@ -108,8 +108,9 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
   const [maxLotsPerUmkm, setMaxLotsPerUmkm] = useState<number>(1);
   const [materialConsistencyRule, setMaterialConsistencyRule] =
     useState<MaterialConsistencyRule>("SATU_SUMBER");
-  const [goldenSampleType, setGoldenSampleType] =
-    useState<ReferenceStandard["goldenSampleType"]>("TECH_PACK_AND_SAMPLE");
+  const [goldenSampleType, setGoldenSampleType] = useState<
+    ReferenceStandard["goldenSampleType"]
+  >("TECH_PACK_AND_SAMPLE");
   const [dimensionTolerance, setDimensionTolerance] = useState("±1 cm");
   const [colorReference, setColorReference] = useState("KTC-140-NVY");
   const [aqlStandard, setAqlStandard] = useState("2.5");
@@ -878,7 +879,10 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                             <tr>
                               <th className="px-3 py-2 font-semibold">Lot</th>
                               {lots[0].sizes.map((s) => (
-                                <th key={s.size} className="px-3 py-2 font-semibold">
+                                <th
+                                  key={s.size}
+                                  className="px-3 py-2 font-semibold"
+                                >
                                   {s.size}
                                 </th>
                               ))}
@@ -970,7 +974,9 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                           min={1}
                           max={lotCount}
                           value={maxLotsPerUmkm}
-                          onChange={(e) => setMaxLotsPerUmkm(Number(e.target.value))}
+                          onChange={(e) =>
+                            setMaxLotsPerUmkm(Number(e.target.value))
+                          }
                           className="w-full rounded border border-[#8B93A1] px-2.5 py-1.5 text-xs"
                         />
                       </div>
@@ -1006,7 +1012,8 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                           value={goldenSampleType}
                           onChange={(e) =>
                             setGoldenSampleType(
-                              e.target.value as ReferenceStandard["goldenSampleType"]
+                              e.target
+                                .value as ReferenceStandard["goldenSampleType"]
                             )
                           }
                           className="w-full rounded border border-[#8B93A1] px-2.5 py-1.5 text-xs"
@@ -1048,7 +1055,9 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                         <input
                           type="text"
                           value={dimensionTolerance}
-                          onChange={(e) => setDimensionTolerance(e.target.value)}
+                          onChange={(e) =>
+                            setDimensionTolerance(e.target.value)
+                          }
                           className="w-full rounded border border-[#8B93A1] px-2.5 py-1.5 text-xs"
                         />
                       </div>

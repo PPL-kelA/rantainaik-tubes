@@ -53,7 +53,9 @@ describe("PBI-140 & PBI-141: Alokasi Lot & Validasi R-08..R-12", () => {
       const lots = splitIntoLots(sizes, 2);
       expect(lots).toHaveLength(2);
       expect(lots[0].qtyTotal + lots[1].qtyTotal).toBe(81);
-      expect(Math.abs(lots[0].qtyTotal - lots[1].qtyTotal)).toBeLessThanOrEqual(1);
+      expect(Math.abs(lots[0].qtyTotal - lots[1].qtyTotal)).toBeLessThanOrEqual(
+        1
+      );
     });
 
     it("menangani jumlah yang tidak habis dibagi tanpa pecahan", () => {

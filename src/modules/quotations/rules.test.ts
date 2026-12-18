@@ -65,9 +65,7 @@ describe("PBI-146, PBI-147, PBI-149: Aturan Penawaran (Q-01..Q-11)", () => {
     allocatedCapacity: 150,
     items: [{ unitPrice: 118_000, quantity: 200 }],
     extraCosts: [],
-    compliances: [
-      { requirementId: "r1", isMandatory: true, answer: "SESUAI" },
-    ],
+    compliances: [{ requirementId: "r1", isMandatory: true, answer: "SESUAI" }],
     lots: [],
   };
 
@@ -98,8 +96,20 @@ describe("PBI-146, PBI-147, PBI-149: Aturan Penawaran (Q-01..Q-11)", () => {
         allocationMode: "LOT",
         maxLotsPerUmkm: 1,
         lots: [
-          { rfqLotId: "lot-a", unitPrice: 112_000, leadTimeDays: 14, allocatedCapacity: 60, materialSource: "KTC-140" },
-          { rfqLotId: "lot-b", unitPrice: 112_000, leadTimeDays: 14, allocatedCapacity: 60, materialSource: "KTC-140" },
+          {
+            rfqLotId: "lot-a",
+            unitPrice: 112_000,
+            leadTimeDays: 14,
+            allocatedCapacity: 60,
+            materialSource: "KTC-140",
+          },
+          {
+            rfqLotId: "lot-b",
+            unitPrice: 112_000,
+            leadTimeDays: 14,
+            allocatedCapacity: 60,
+            materialSource: "KTC-140",
+          },
         ],
       },
       now

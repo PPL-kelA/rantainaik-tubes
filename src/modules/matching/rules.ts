@@ -160,7 +160,9 @@ export function passesMandatoryFilters(
 
     // 4. MOQ UMKM <= qty RFQ/lot
     if (cap.moq > targetQty) {
-      failedReasons.push(`MOQ ${cap.moq} pcs melebihi kebutuhan ${targetQty} pcs`);
+      failedReasons.push(
+        `MOQ ${cap.moq} pcs melebihi kebutuhan ${targetQty} pcs`
+      );
     }
 
     // 5. Menguasai dekorasi yang diminta
@@ -241,7 +243,10 @@ export function scoreCandidate(
     const rfqKw = rfq.keywords ?? [];
     const capKw = cap.keywords ?? [];
     const kwOverlap = rfqKw.filter((k) => capKw.includes(k)).length;
-    category = Math.min(weights.categoryMax, category + Math.min(5, kwOverlap * 2));
+    category = Math.min(
+      weights.categoryMax,
+      category + Math.min(5, kwOverlap * 2)
+    );
   }
 
   // 2. Kapasitas tersedia (maks 20)
@@ -312,7 +317,10 @@ export function scoreCandidate(
 
   // 7. Reputasi (maks 10, belum ada riwayat = nilai netral 5)
   const reputation = candidate.hasTransactionHistory
-    ? Math.round((Math.min(5, Math.max(0, candidate.avgRating)) / 5) * weights.reputationMax)
+    ? Math.round(
+        (Math.min(5, Math.max(0, candidate.avgRating)) / 5) *
+          weights.reputationMax
+      )
     : 5;
 
   const breakdown: ScoreBreakdown = {
@@ -358,7 +366,12 @@ export class RuleBasedMatchingProvider implements MatchingProvider {
           const filter = passesMandatoryFilters(rfq, candidate, lot.qtyTotal);
           if (filter.passed) {
             matchedLotNames.push(lot.name);
-            const scored = scoreCandidate(rfq, candidate, weights, lot.qtyTotal);
+            const scored = scoreCandidate(
+              rfq,
+              candidate,
+              weights,
+              lot.qtyTotal
+            );
             if (!bestLotScore || scored.score > bestLotScore.score) {
               bestLotScore = scored;
             }

@@ -6,14 +6,13 @@
 import type { RfqAllocationMode, RfqItemSizeInput } from "./rules";
 
 export type MaterialConsistencyRule =
-  | "DISEDIAKAN_PEMBELI"
-  | "SATU_SUMBER"
-  | "BEBAS_DENGAN_TOLERANSI";
+  "DISEDIAKAN_PEMBELI" | "SATU_SUMBER" | "BEBAS_DENGAN_TOLERANSI";
 
 export type LotPricePolicy = "PAY_AS_BID" | "HARGA_DISAMAKAN";
 
 export interface ReferenceStandard {
-  goldenSampleType: "TECH_PACK_LOCKED" | "PHYSICAL_SAMPLE" | "TECH_PACK_AND_SAMPLE";
+  goldenSampleType:
+    "TECH_PACK_LOCKED" | "PHYSICAL_SAMPLE" | "TECH_PACK_AND_SAMPLE";
   dimensionTolerance: string;
   colorReference: string;
   aqlStandard?: string;
@@ -115,7 +114,10 @@ export function validateLotAllocation(
   }
 
   // R-08: Batas jumlah lot (2-4)
-  if (input.lots.length < config.minLots || input.lots.length > config.maxLots) {
+  if (
+    input.lots.length < config.minLots ||
+    input.lots.length > config.maxLots
+  ) {
     errors.push(
       `Jumlah lot harus antara ${config.minLots} sampai ${config.maxLots} lot (R-08)`
     );
@@ -139,7 +141,10 @@ export function validateLotAllocation(
   }
 
   // Validasi maks_lot_per_umkm
-  if (input.maxLotsPerUmkm < 1 || input.maxLotsPerUmkm > Math.max(1, input.lots.length)) {
+  if (
+    input.maxLotsPerUmkm < 1 ||
+    input.maxLotsPerUmkm > Math.max(1, input.lots.length)
+  ) {
     errors.push(
       `Maksimal lot per UMKM harus antara 1 sampai ${Math.max(1, input.lots.length)}`
     );

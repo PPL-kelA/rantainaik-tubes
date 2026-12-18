@@ -103,7 +103,9 @@ export function validateQuotation(
 
   // Q-01: Hanya UMKM VERIFIED
   if (input.umkmVerificationStatus !== "VERIFIED") {
-    errors.push("Hanya akun UMKM VERIFIED yang dapat mengirim penawaran (Q-01)");
+    errors.push(
+      "Hanya akun UMKM VERIFIED yang dapat mengirim penawaran (Q-01)"
+    );
   }
 
   // Q-05 / BR-12: Penawaran terkunci setelah tenggat
@@ -124,9 +126,7 @@ export function validateQuotation(
   // Matriks kesesuaian
   const compliance = calculateComplianceSummary(input.compliances);
   if (compliance.mandatoryViolations.length > 0) {
-    errors.push(
-      "Syarat wajib RFQ tidak boleh dijawab Tidak sesuai (7.4.3)"
-    );
+    errors.push("Syarat wajib RFQ tidak boleh dijawab Tidak sesuai (7.4.3)");
   }
   if (compliance.missingAlternativeNotes.length > 0) {
     errors.push(
