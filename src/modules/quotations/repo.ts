@@ -1,10 +1,10 @@
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
 
 /**
  * Hook Q-07: Ketika Addendum RFQ diterbitkan, tandai penawaran aktif menjadi NEEDS_CONFIRMATION.
  */
 export async function markQuotationsNeedsConfirmationOnAddendum(rfqId: string) {
-  await prisma.quotation.updateMany({
+  await db.quotation.updateMany({
     where: {
       rfqId,
       status: { in: ["SUBMITTED", "SHORTLISTED", "RESUBMITTED"] },
@@ -18,8 +18,10 @@ export async function markQuotationsNeedsConfirmationOnAddendum(rfqId: string) {
 /**
  * Hitung komitmen kapasitas aktif UMKM dari penawaran aktif (Q-08).
  */
-export async function getUmkmActiveCapacityCommitment(umkmOrgId: string): Promise<number> {
-  const activeQuotations = await prisma.quotation.findMany({
+export async function getUmkmActiveCapacityCommitment(
+  umkmOrgId: string
+): Promise<number> {
+  const activeQuotations = await db.quotation.findMany({
     where: {
       umkmOrgId,
       status: { in: ["SUBMITTED", "SHORTLISTED", "RESUBMITTED", "ACCEPTED"] },

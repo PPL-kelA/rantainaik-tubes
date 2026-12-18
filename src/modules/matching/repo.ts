@@ -1,4 +1,4 @@
-import { prisma } from "@/lib/prisma";
+import { db } from "@/lib/db";
 import type { RankedCandidate } from "./rules";
 
 export async function recordMatchEvents(
@@ -7,7 +7,7 @@ export async function recordMatchEvents(
 ) {
   if (ranked.length === 0) return;
 
-  await prisma.matchEvent.createMany({
+  await db.matchEvent.createMany({
     data: ranked.map((r) => ({
       rfqId,
       orgId: r.orgId,
@@ -23,7 +23,7 @@ export async function searchUmkmDirectoryRepo(params: {
   city?: string;
   minCapacity?: number;
 }) {
-  return prisma.organization.findMany({
+  return db.organization.findMany({
     where: {
       type: "UMKM",
       verificationStatus: "VERIFIED",
