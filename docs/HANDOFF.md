@@ -2,11 +2,18 @@
 
 > File ini adalah **memori bersama** antar sesi dan antar akun. Agen membacanya di awal sesi dan memperbaruinya di akhir sesi (`/handoff`). Tulis ringkas dan konkret.
 
-**Terakhir diperbarui:** 2026-12-18, oleh: GitHub Copilot (implementasi PBI-151/PBI-152 di branch `PBI-151_PBI-152`)
-**Branch aktif:** feat/pbi-137-139-lot-matching-quotation
+**Terakhir diperbarui:** 2026-12-18, oleh: Hermes (eksekusi change_after_demo.md item Major di branch `PBI-151_PBI-152`)
+**Branch aktif:** PBI-151_PBI-152
 **Fase / sprint:** T8–T10 (PBI-137 s.d. PBI-139) — Skema, Rules, Unit Test, & UI Wizard Lot
 
 ## Status ringkas
+
+### Eksekusi change_after_demo.md — item Major (2026-12-18)
+- **Item 2 (bug proporsi) SELESAI**: `splitIntoLotsProportional` ditambahkan di `src/modules/rfq/lot-rules.ts` (bagi per ukuran merata, sisa ke lot awal — semantik dikonfirmasi user; secara matematis dekat dengan `splitIntoLots`). Tombol "Bagi sesuai proporsi" di wizard kini memanggil fungsi tersebut; "Bagi rata" tetap ke `splitIntoLots`. 6 unit test baru.
+- **Item 3 (persistensi lot) SELESAI**: `lots` kini tervalidasi di `createOrUpdateRfqSchema` (wajib terisi saat LOT + invarian R-02; ditolak saat TUNGGAL), diteruskan service → repo; `createRfqWithItems` kini memakai `db.$transaction` dan membuat `RfqLot` + `RfqLotSize` (merujuk item pertama). 4 unit test baru (`service.lots.test.ts`). Catatan: wizard sudah sejak awal mengirim `lots` di payload; guard schema menolak TUNGGAL+lots.
+- **Item 4 (UI UMKM lot) SELESAI**: tab "Lot" (hanya mode LOT) di `RfqDetailClient.tsx` menampilkan tabel qty per ukuran tiap lot + kartu "Standar Acuan Bersama" (golden sample, konsistensi bahan, toleransi dimensi, acuan warna, AQL, kebijakan harga antar-lot). `findRfqById`/`findRfqByNumber` kini include `lots.sizes`.
+- **Verifikasi**: 130/130 unit test lulus, typecheck 0 error, eslint src/ bersih. Commit: f40b668, 768fdba, d2f37c1.
+- **Tersisa (Minor, tunggu demo selesai)**: item 1 & 5 (feedback tombol bagi), item 6 (angka semu direktori UMKM).
 
 ### PBI-151/PBI-152 (T11/T12)
 - **Ditambahkan:** model Prisma `QuotationShortlist` dan `SampleRequest`, relasi penawaran-RFQ-organisasi UMKM, rules skor evaluasi, validasi award lot/sampel, dan transisi status sampel.
