@@ -1,6 +1,9 @@
 import { db } from "@/lib/db";
 
-export async function listIndustryEvaluationQuotations(industryOrgId: string, rfqId?: string) {
+export async function listIndustryEvaluationQuotations(
+  industryOrgId: string,
+  rfqId?: string
+) {
   return db.quotation.findMany({
     where: {
       ...(rfqId ? { rfqId } : {}),
@@ -12,7 +15,9 @@ export async function listIndustryEvaluationQuotations(industryOrgId: string, rf
         include: { lots: true, requirements: true, industryOrg: true },
       },
       umkmOrg: {
-        include: { readinessSnapshots: { orderBy: { calculatedAt: "desc" }, take: 1 } },
+        include: {
+          readinessSnapshots: { orderBy: { calculatedAt: "desc" }, take: 1 },
+        },
       },
       lots: true,
       items: true,
@@ -25,7 +30,10 @@ export async function listIndustryEvaluationQuotations(industryOrgId: string, rf
   });
 }
 
-export async function getIndustryRfqForEvaluation(rfqId: string, industryOrgId: string) {
+export async function getIndustryRfqForEvaluation(
+  rfqId: string,
+  industryOrgId: string
+) {
   return db.rfq.findFirst({
     where: { id: rfqId, industryOrgId },
     include: {
@@ -75,7 +83,9 @@ export async function listIndustrySampleRequests(industryOrgId: string) {
     include: {
       rfq: { select: { rfqNumber: true, title: true, needSample: true } },
       rfqLot: { select: { id: true, name: true, qtyTotal: true } },
-      quotation: { include: { umkmOrg: { select: { id: true, name: true, city: true } } } },
+      quotation: {
+        include: { umkmOrg: { select: { id: true, name: true, city: true } } },
+      },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -99,7 +109,10 @@ export async function getSampleRequest(sampleRequestId: string) {
 export async function setQuotationWinner(rfqId: string, quotationId: string) {
   return db.$transaction(async (tx) => {
     await tx.quotation.updateMany({
-      where: { rfqId, status: { in: ["SUBMITTED", "RESUBMITTED", "SHORTLISTED"] } },
+      where: {
+        rfqId,
+        status: { in: ["SUBMITTED", "RESUBMITTED", "SHORTLISTED"] },
+      },
       data: { status: "REJECTED" },
     });
     await tx.quotation.update({

@@ -9,7 +9,11 @@ export const dynamic = "force-dynamic";
 export default async function UmkmSamplePage() {
   const session = await auth();
   if (!session?.user) redirect("/login?callbackUrl=/umkm/sampel");
-  try { requireRole(session.user.role, ["UMKM"]); } catch { redirect("/?error=unauthorized"); }
+  try {
+    requireRole(session.user.role, ["UMKM"]);
+  } catch {
+    redirect("/?error=unauthorized");
+  }
   if (!session.user.organizationId) redirect("/?error=organization-missing");
 
   const rows = await listUmkmSampleRequests(session.user.organizationId);

@@ -52,7 +52,9 @@ export default async function IndustriPenawaranPage() {
           ? "SUBMITTED"
           : row.status === "ACCEPTED"
             ? "ACCEPTED"
-            : row.status === "REJECTED" || row.status === "WITHDRAWN" || row.status === "EXPIRED"
+            : row.status === "REJECTED" ||
+                row.status === "WITHDRAWN" ||
+                row.status === "EXPIRED"
               ? "REJECTED"
               : "REVISION_REQUESTED",
       revisionNote: null,

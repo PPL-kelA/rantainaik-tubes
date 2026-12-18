@@ -11,7 +11,10 @@ import {
   Layers,
 } from "lucide-react";
 import { Button, PageHeader, SearchBar, StatusBadge } from "@/components/ui";
-import { setLotAwardAction, toggleShortlistAction } from "@/modules/quotations/evaluation-actions";
+import {
+  setLotAwardAction,
+  toggleShortlistAction,
+} from "@/modules/quotations/evaluation-actions";
 
 export interface QuotationEvaluationItem {
   id: string;
@@ -120,8 +123,14 @@ export function QuotationEvaluationClient({
       setActionNotice(result.error ?? "Gagal mengubah shortlist.");
       return;
     }
-    setQuotations((prev) => prev.map((q) => q.id === item.id ? { ...q, shortlisted } : q));
-    setActionNotice(shortlisted ? "UMKM ditambahkan ke shortlist." : "UMKM dihapus dari shortlist.");
+    setQuotations((prev) =>
+      prev.map((q) => (q.id === item.id ? { ...q, shortlisted } : q))
+    );
+    setActionNotice(
+      shortlisted
+        ? "UMKM ditambahkan ke shortlist."
+        : "UMKM dihapus dari shortlist."
+    );
   };
 
   const handleRequestRevision = (e: React.FormEvent) => {
@@ -150,7 +159,9 @@ export function QuotationEvaluationClient({
 
   const handleAcceptQuotation = async (item: QuotationEvaluationItem) => {
     if (item.allocationMode === "LOT") {
-      setActionNotice("Penetapan pemenang LOT harus dipilih pada papan alokasi lot.");
+      setActionNotice(
+        "Penetapan pemenang LOT harus dipilih pada papan alokasi lot."
+      );
       return;
     }
 
@@ -466,7 +477,9 @@ export function QuotationEvaluationClient({
                           onClick={() => handleToggleShortlist(item)}
                           className="w-full text-xs rounded-[4px]"
                         >
-                          {item.shortlisted ? "Hapus dari Shortlist" : "Tambah ke Shortlist"}
+                          {item.shortlisted
+                            ? "Hapus dari Shortlist"
+                            : "Tambah ke Shortlist"}
                         </Button>
                         <Button
                           variant="default"
