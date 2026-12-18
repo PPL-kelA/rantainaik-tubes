@@ -75,6 +75,7 @@ export async function createDraftRfq(
       sizes: item.sizes,
     })),
     requirements: data.requirements,
+    lots: data.lots,
     invitedOrgIds: data.invitedOrgIds,
   });
 
