@@ -2,26 +2,12 @@
 
 > File ini adalah **memori bersama** antar sesi dan antar akun. Agen membacanya di awal sesi dan memperbaruinya di akhir sesi (`/handoff`). Tulis ringkas dan konkret.
 
-**Terakhir diperbarui:** 2026-12-18, oleh: Hermes (eksekusi change_after_demo.md item Major di branch `PBI-151_PBI-152`)
+**Terakhir diperbarui:** 2026-12-18, oleh: Hermes (merge `origin/main` ke `PBI-151_PBI-152` + eksekusi change_after_demo.md item Major)
 **Branch aktif:** PBI-151_PBI-152
 **Fase / sprint:** T8–T10 (PBI-137 s.d. PBI-139) — Skema, Rules, Unit Test, & UI Wizard Lot
 
 ## Status ringkas
-
-### Eksekusi change_after_demo.md — item Major (2026-12-18)
-- **Item 2 (bug proporsi) SELESAI**: `splitIntoLotsProportional` ditambahkan di `src/modules/rfq/lot-rules.ts` (bagi per ukuran merata, sisa ke lot awal — semantik dikonfirmasi user; secara matematis dekat dengan `splitIntoLots`). Tombol "Bagi sesuai proporsi" di wizard kini memanggil fungsi tersebut; "Bagi rata" tetap ke `splitIntoLots`. 6 unit test baru.
-- **Item 3 (persistensi lot) SELESAI**: `lots` kini tervalidasi di `createOrUpdateRfqSchema` (wajib terisi saat LOT + invarian R-02; ditolak saat TUNGGAL), diteruskan service → repo; `createRfqWithItems` kini memakai `db.$transaction` dan membuat `RfqLot` + `RfqLotSize` (merujuk item pertama). 4 unit test baru (`service.lots.test.ts`). Catatan: wizard sudah sejak awal mengirim `lots` di payload; guard schema menolak TUNGGAL+lots.
-- **Item 4 (UI UMKM lot) SELESAI**: tab "Lot" (hanya mode LOT) di `RfqDetailClient.tsx` menampilkan tabel qty per ukuran tiap lot + kartu "Standar Acuan Bersama" (golden sample, konsistensi bahan, toleransi dimensi, acuan warna, AQL, kebijakan harga antar-lot). `findRfqById`/`findRfqByNumber` kini include `lots.sizes`.
-- **Verifikasi**: 130/130 unit test lulus, typecheck 0 error, eslint src/ bersih. Commit: f40b668, 768fdba, d2f37c1.
-- **Tersisa (Minor, tunggu demo selesai)**: item 1 & 5 (feedback tombol bagi), item 6 (angka semu direktori UMKM).
-
-### PBI-151/PBI-152 (T11/T12)
-- **Ditambahkan:** model Prisma `QuotationShortlist` dan `SampleRequest`, relasi penawaran-RFQ-organisasi UMKM, rules skor evaluasi, validasi award lot/sampel, dan transisi status sampel.
-- **Ditambahkan:** action server untuk shortlist, penetapan pemenang, pengiriman sampel, dan keputusan sampel dengan otorisasi sesi.
-- **UI:** halaman evaluasi industri kini mengambil data penawaran real milik industri; halaman `/industri/sampel` dan `/umkm/sampel` terpasang pada navigasi.
-- **Validasi:** Prisma client berhasil digenerate, Vitest 11/11 pada tes aturan terkait hijau, typecheck 0 error, lint direktori terkait hijau.
-- **Database:** `prisma db push` berhasil sinkron dengan Neon; tabel `quotation_shortlists` dan `sample_requests` tersedia. Skrip `scripts/verify-pbi151-152-db.ts` berhasil membaca: 0 shortlist, 0 permintaan sampel, 0 quotation lot, dan 0 RFQ lot pada database saat ini.
-- **Deployment:** ditambahkan `postinstall: prisma generate` dan build `prisma generate && next build` agar generated Prisma client selalu memuat model PBI-151/PBI-152 pada build fresh Vercel. Build lokal berhasil melewati compile dan pemeriksaan TypeScript; Next.js 16.4.3 kemudian memunculkan security nudge untuk upgrade versi.
+- **Incident deployment 2026-12-18 (DIPULIHKAN)**: semua halaman `/industri/*` yang memanggil `listRfqs()` 500 di Vercel (`rantainaik-tubes-v2.vercel.app`) karena commit `3a84b33` mengubah `schema.prisma` tanpa migrasi — DB produksi belum punya kolom/tabel baru (`P2022: column rfqs.allow_backup_lot does not exist`). Diperbaiki dengan `npx prisma db push` (add-only) langsung ke Neon. Verifikasi pasca-fix: `/industri`, `/industri/rfq`, `/industri/mitra`, `/industri/order`, `/industri/penawaran`, `/industri/profil`, `/industri/rfq/baru` semua 200 dengan akun demo Industri. Catatan & keputusan: `docs/DECISIONS.md` D-017. Perubahan skema berikutnya wajib disertai migrasi (pertimbangkan `prisma migrate dev`), dan `db push` pada perubahan destruktif dilarang tanpa konfirmasi.
 
 - **Perbaikan CI PBI-140/PBI-146**: pembagian sisa qty lot diseimbangkan secara global agar contoh RFQ-0008 cocok dengan spec; tes Q-05 kini memeriksa pesan tenggat sesuai kapitalisasi. Verifikasi: 115/115 unit test lulus, typecheck dan lint pada file terkait lulus.
 - **Audit keamanan scoped (kebocoran data) dijalankan** — laporan: `~/security-audit-skill/rantainaik-tubes/run-1/REPORT.md`. Diperbaiki: F1 guard ADMIN di `verifyUserAction`/`suspendUserAction` (src/modules/auth/actions.ts); F2 ownership check detail RFQ industri via `canViewIndustryRfq` (src/modules/rfq/ownership.ts, dipakai di src/app/(industri)/industri/rfq/[id]/page.tsx); F3 `answerQuestion` kini verifikasi pemilik RFQ via `repo.findRfqByQuestionId` (src/modules/rfq/service.ts, repo.ts). 11 unit test baru; suite 88 test lulus.
@@ -64,6 +50,21 @@
     - Unit test Vitest: 77 tests lulus 100% (13 test files).
     - Typecheck (`tsc --noEmit`): 0 error.
     - Lint (`eslint` & `prettier --check`): Bersih tanpa error.
+
+### Eksekusi change_after_demo.md — item Major (2026-12-18)
+- **Item 2 (bug proporsi) SELESAI**: `splitIntoLotsProportional` ditambahkan di `src/modules/rfq/lot-rules.ts` (bagi per ukuran merata, sisa ke lot awal — semantik dikonfirmasi user; secara matematis dekat dengan `splitIntoLots`). Tombol "Bagi sesuai proporsi" di wizard kini memanggil fungsi tersebut; "Bagi rata" tetap ke `splitIntoLots`. 6 unit test baru.
+- **Item 3 (persistensi lot) SELESAI**: `lots` kini tervalidasi di `createOrUpdateRfqSchema` (wajib terisi saat LOT + invarian R-02; ditolak saat TUNGGAL), diteruskan service → repo; `createRfqWithItems` kini memakai `db.$transaction` dan membuat `RfqLot` + `RfqLotSize` (merujuk item pertama). 4 unit test baru (`service.lots.test.ts`). Catatan: wizard sudah sejak awal mengirim `lots` di payload; guard schema menolak TUNGGAL+lots.
+- **Item 4 (UI UMKM lot) SELESAI**: tab "Lot" (hanya mode LOT) di `RfqDetailClient.tsx` menampilkan tabel qty per ukuran tiap lot + kartu "Standar Acuan Bersama" (golden sample, konsistensi bahan, toleransi dimensi, acuan warna, AQL, kebijakan harga antar-lot). `findRfqById`/`findRfqByNumber` kini include `lots.sizes`.
+- **Verifikasi**: 130/130 unit test lulus, typecheck 0 error, eslint src/ bersih. Commit: f40b668, 768fdba, d2f37c1.
+- **Tersisa (Minor, tunggu demo selesai)**: item 1 & 5 (feedback tombol bagi), item 6 (angka semu direktori UMKM).
+
+### PBI-151/PBI-152 (T11/T12)
+- **Ditambahkan:** model Prisma `QuotationShortlist` dan `SampleRequest`, relasi penawaran-RFQ-organisasi UMKM, rules skor evaluasi, validasi award lot/sampel, dan transisi status sampel.
+- **Ditambahkan:** action server untuk shortlist, penetapan pemenang, pengiriman sampel, dan keputusan sampel dengan otorisasi sesi.
+- **UI:** halaman evaluasi industri kini mengambil data penawaran real milik industri; halaman `/industri/sampel` dan `/umkm/sampel` terpasang pada navigasi.
+- **Validasi:** Prisma client berhasil digenerate, Vitest 11/11 pada tes aturan terkait hijau, typecheck 0 error, lint direktori terkait hijau.
+- **Database:** `prisma db push` berhasil sinkron dengan Neon; tabel `quotation_shortlists` dan `sample_requests` tersedia. Skrip `scripts/verify-pbi151-152-db.ts` berhasil membaca: 0 shortlist, 0 permintaan sampel, 0 quotation lot, dan 0 RFQ lot pada database saat ini.
+- **Deployment:** ditambahkan `postinstall: prisma generate` dan build `prisma generate && next build` agar generated Prisma client selalu memuat model PBI-151/PBI-152 pada build fresh Vercel. Build lokal berhasil melewati compile dan pemeriksaan TypeScript; Next.js 16.4.3 kemudian memunculkan security nudge untuk upgrade versi.
 
 ## Sedang dikerjakan
 | Tugas (ID Jira / FR) | Branch | Sudah | Tersisa | File yang disentuh |
