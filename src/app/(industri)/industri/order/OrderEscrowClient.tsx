@@ -8,9 +8,6 @@ import {
   Clock,
   FileText,
   Building2,
-  DollarSign,
-  Check,
-  PackageCheck,
 } from "lucide-react";
 import { Button, PageHeader, SearchBar, StatusBadge } from "@/components/ui";
 
@@ -40,7 +37,11 @@ export interface OrderEscrowItem {
     | "REFUNDED"
     | "EXPIRED";
   orderStatus:
-    "AWAITING_FUNDING" | "IN_PRODUCTION" | "IN_QC" | "COMPLETED" | "DISPUTED";
+    | "AWAITING_FUNDING"
+    | "IN_PRODUCTION"
+    | "IN_QC"
+    | "COMPLETED"
+    | "DISPUTED";
   milestones: {
     stage1Name: string;
     stage1Done: boolean;
@@ -68,16 +69,10 @@ type TabFilter =
   | "DISPUTED";
 
 export function OrderEscrowClient({
-  orders: initialOrders,
+  orders,
 }: OrderEscrowClientProps) {
-  const [orders, setOrders] = useState<OrderEscrowItem[]>(initialOrders);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<TabFilter>("ALL");
-
-  // State Modal Aksi Rilis Dana / QC
-  const [actionSuccessNotice, setActionSuccessNotice] = useState<string | null>(
-    null
-  );
 
   // Filter logic
   const filtered = orders.filter((o) => {
@@ -114,66 +109,9 @@ export function OrderEscrowClient({
     DISPUTED: orders.filter((o) => o.orderStatus === "DISPUTED").length,
   };
 
-  const handleFundEscrow = (orderId: string) => {
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              escrowStatus: "FUNDED",
-              orderStatus: "IN_PRODUCTION",
-            }
-          : o
-      )
-    );
-    setActionSuccessNotice(
-      "Simulasi pendanaan escrow 100% berhasil diamankan. UMKM telah dinotifikasikan untuk memulai produksi!"
-    );
-    setTimeout(() => setActionSuccessNotice(null), 3500);
-  };
-
-  const handleConfirmQcAndRelease = (orderId: string) => {
-    setOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              escrowStatus: "RELEASED",
-              orderStatus: "COMPLETED",
-              milestones: {
-                ...o.milestones,
-                stage2Done: true,
-                stage2Date: new Date().toISOString(),
-              },
-            }
-          : o
-      )
-    );
-    setActionSuccessNotice(
-      "Pemeriksaan QC telah disetujui (Lolos). Dana sisa 70% telah dirilis ke rekening UMKM dikurangi 5% komisi platform."
-    );
-    setTimeout(() => setActionSuccessNotice(null), 3500);
-  };
 
   return (
     <div className="w-full space-y-0 divide-y divide-[#E5E7EB] border border-[#E5E7EB] bg-white">
-      {/* Toast Alert */}
-      {actionSuccessNotice && (
-        <div className="bg-[#F0FDF4] border-b border-[#DCFCE7] p-4 text-xs font-medium text-[#15803D] flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Check className="h-4 w-4" />
-            <span>{actionSuccessNotice}</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActionSuccessNotice(null)}
-            className="text-[#5B6475] hover:text-[#0E1422]"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
       {/* Main PageHeader Kompartemen */}
       <div className="p-6 sm:p-8">
         <PageHeader
@@ -469,29 +407,16 @@ export function OrderEscrowClient({
                   </div>
 
                   {/* Tombol Aksi Sesuai Status */}
-                  {order.orderStatus === "AWAITING_FUNDING" && (
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={() => handleFundEscrow(order.id)}
-                      className="w-full text-xs font-semibold rounded-[4px]"
-                    >
-                      <DollarSign className="h-3.5 w-3.5 mr-1" />
-                      Danai 100% Escrow
-                    </Button>
-                  )}
-
-                  {order.orderStatus === "IN_QC" && (
-                    <Button
-                      variant="default"
-                      size="sm"
-                      onClick={() => handleConfirmQcAndRelease(order.id)}
-                      className="w-full text-xs font-semibold rounded-[4px]"
-                    >
-                      <PackageCheck className="h-3.5 w-3.5 mr-1" />
-                      Konfirmasi QC & Rilis 70%
-                    </Button>
-                  )}
+                  <Button
+                    variant="default"
+                    size="sm"
+                    asChild
+                    className="w-full text-xs font-semibold rounded-[4px]"
+                  >
+                    <Link href={`/industri/order/${order.id}`}>
+                      Buka detail order & QC
+                    </Link>
+                  </Button>
 
                   {order.orderStatus === "IN_PRODUCTION" && (
                     <div className="p-2 bg-[#EFF4FE] text-[#1E40AF] text-[11px] rounded-[4px] text-center font-medium">

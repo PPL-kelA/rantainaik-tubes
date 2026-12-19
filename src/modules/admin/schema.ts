@@ -58,6 +58,7 @@ export const PlatformParamsSchema = z
     fundingDeadlineHours: z.coerce.number().min(1, "Minimal 1 jam"),
     autoConfirmMaterialHours: z.coerce.number().min(1, "Minimal 1 jam"),
     autoConfirmQcDays: z.coerce.number().min(1, "Minimal 1 hari kerja"),
+    umkmInactivityDays: z.coerce.number().min(1, "Minimal 1 hari kerja"),
     umkmInactivityGraceHours: z.coerce.number().min(1, "Minimal 1 jam"),
     disputeClaimWindowDays: z.coerce.number().min(1, "Minimal 1 hari kerja"),
     cancellationFeePercent: z.coerce
