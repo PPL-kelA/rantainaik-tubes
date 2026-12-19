@@ -1,7 +1,7 @@
 import { auth } from "@/lib/auth";
 import { requireRole } from "@/modules/auth/rules";
 import { redirect } from "next/navigation";
-import { listRfqs } from "@/modules/rfq/repo";
+import { listIndustryOrders } from "@/modules/orders/repo";
 import { OrderEscrowClient, OrderEscrowItem } from "./OrderEscrowClient";
 
 export const dynamic = "force-dynamic";
@@ -20,76 +20,62 @@ export default async function IndustriOrderEscrowPage() {
   }
 
   const orgId = session.user.organizationId || "";
-  const rfqs = orgId ? await listRfqs({ industryOrgId: orgId }) : [];
-
-  // Baseline data order produksi dan escrow simulasi
-  const mockOrders: OrderEscrowItem[] = [
-    {
-      id: "ORD-001",
-      orderNumber: "PO-2026-0001",
-      rfqId: rfqs[0]?.id || "rfq-1",
-      rfqNumber: rfqs[0]?.rfqNumber || "RFQ-0007",
-      rfqTitle:
-        rfqs[0]?.title || "Seragam Kemeja Kerja PDH Lengan Panjang 200 Pcs",
+  const dbOrders = orgId ? await listIndustryOrders(orgId) : [];
+  const orders: OrderEscrowItem[] = dbOrders.map((order) => {
+    const first = order.milestones.find((item) => item.stage === "BAHAN_TIBA");
+    const last = order.milestones.find((item) => item.stage === "SIAP_KIRIM");
+    const status =
+      order.status === "QC_PASSED" ||
+      order.status === "QC_PASSED_WITH_NOTES" ||
+      order.status === "REWORK"
+        ? "IN_QC"
+        : order.status === "COMPLETED"
+          ? "COMPLETED"
+          : order.status === "CANCELLED" || order.status === "FAILED"
+            ? "DISPUTED"
+            : order.status === "IN_PRODUCTION" ||
+                order.status === "MATERIAL_READY" ||
+                order.status === "READY_TO_SHIP" ||
+                order.status === "SHIPPED" ||
+                order.status === "RECEIVED"
+              ? "IN_PRODUCTION"
+              : "AWAITING_FUNDING";
+    const total = Number(order.totalAmount);
+    return {
+      id: order.id,
+      orderNumber: order.orderNumber,
+      rfqId: order.rfqId,
+      rfqNumber: order.rfq.rfqNumber,
+      rfqTitle: order.rfq.title,
       umkmOrg: {
-        id: "umkm-1",
-        name: "CV Karya Mandiri Konveksi",
-        city: "Bandung",
-        isVerified: true,
+        id: order.umkmOrg.id,
+        name: order.umkmOrg.name,
+        city: order.umkmOrg.city,
+        isVerified: order.umkmOrg.verificationStatus === "VERIFIED",
       },
-      totalAmount: 33750000,
-      stage1Amount: 10125000, // 30%
-      stage2Amount: 23625000, // 70%
-      platformCommission: 1687500, // 5%
-      escrowStatus: "FUNDED",
-      orderStatus: "IN_PRODUCTION",
+      totalAmount: total,
+      stage1Amount: 0,
+      stage2Amount: total,
+      platformCommission: 0,
+      escrowStatus: order.escrowStatus as OrderEscrowItem["escrowStatus"],
+      orderStatus: status,
       milestones: {
         stage1Name: "Bahan Baku Tiba & Dikonfirmasi",
-        stage1Done: true,
-        stage1Date: "2026-11-02T09:00:00.000Z",
+        stage1Done: first?.status === "RELEASED" || Boolean(first?.completedAt),
+        stage1Date: first?.completedAt?.toISOString() ?? null,
         stage2Name: "Lolos QC & Pengiriman Selesai",
-        stage2Done: false,
-        stage2Date: null,
+        stage2Done: last?.status === "RELEASED" || Boolean(last?.completedAt),
+        stage2Date: last?.completedAt?.toISOString() ?? null,
       },
-      quantityPcs: 200,
-      targetDeliveryDate: "2026-11-30T17:00:00.000Z",
-      createdAt: "2026-11-01T10:00:00.000Z",
-    },
-    {
-      id: "ORD-002",
-      orderNumber: "PO-2026-0002",
-      rfqId: rfqs[0]?.id || "rfq-1",
-      rfqNumber: "RFQ-0006",
-      rfqTitle: "Polo Shirt Merchandise Gathering Korporat 500 Pcs",
-      umkmOrg: {
-        id: "umkm-2",
-        name: "PT Sinar Tekstil Berkah",
-        city: "Surakarta",
-        isVerified: true,
-      },
-      totalAmount: 42500000,
-      stage1Amount: 12750000,
-      stage2Amount: 29750000,
-      platformCommission: 2125000,
-      escrowStatus: "FUNDED",
-      orderStatus: "IN_QC",
-      milestones: {
-        stage1Name: "Bahan Baku Tiba & Dikonfirmasi",
-        stage1Done: true,
-        stage1Date: "2026-10-20T11:00:00.000Z",
-        stage2Name: "Lolos QC & Pengiriman Selesai",
-        stage2Done: false,
-        stage2Date: null,
-      },
-      quantityPcs: 500,
-      targetDeliveryDate: "2026-11-05T17:00:00.000Z",
-      createdAt: "2026-10-15T09:00:00.000Z",
-    },
-  ];
+      quantityPcs: 0,
+      targetDeliveryDate: order.targetDeliveryAt.toISOString(),
+      createdAt: order.createdAt.toISOString(),
+    };
+  });
 
   return (
     <OrderEscrowClient
-      orders={mockOrders}
+      orders={orders}
       companyName={session.user.organizationName || "Perusahaan Industri"}
     />
   );
