@@ -84,7 +84,7 @@ CREATE TABLE "fundings" (
 
 CREATE TABLE "payout_accounts" (
   "id" TEXT NOT NULL,
-  "organization_id" TEXT NOT NOT NULL,
+  "organization_id" TEXT NOT NULL,
   "bank" TEXT NOT NULL,
   "account_number" TEXT NOT NULL,
   "owner_name" TEXT NOT NULL,
@@ -113,3 +113,10 @@ CREATE UNIQUE INDEX "order_milestones_order_id_sequence_key" ON "order_milestone
 CREATE UNIQUE INDEX "escrow_accounts_order_id_key" ON "escrow_accounts"("order_id");
 CREATE UNIQUE INDEX "escrow_ledger_entries_idempotency_key_key" ON "escrow_ledger_entries"("idempotency_key");
 CREATE UNIQUE INDEX "fundings_escrow_account_id_key" ON "fundings"("escrow_account_id");
+CREATE INDEX "order_groups_rfq_id_idx" ON "order_groups"("rfq_id");
+CREATE INDEX "orders_rfq_id_idx" ON "orders"("rfq_id");
+CREATE INDEX "orders_umkm_org_id_idx" ON "orders"("umkm_org_id");
+CREATE INDEX "orders_order_group_id_idx" ON "orders"("order_group_id");
+CREATE INDEX "order_milestones_order_id_status_idx" ON "order_milestones"("order_id", "status");
+CREATE INDEX "escrow_ledger_entries_escrow_account_id_created_at_idx" ON "escrow_ledger_entries"("escrow_account_id", "created_at");
+CREATE INDEX "payout_accounts_organization_id_idx" ON "payout_accounts"("organization_id");

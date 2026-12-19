@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  aggregateOrderGroupStatus,
   milestoneEvidenceRequired,
   transitionMilestone,
   validateSubOrderTotals,
@@ -35,5 +36,26 @@ describe("PBI-164/166 aturan order dan milestone", () => {
   it("menandai milestone bukti foto", () => {
     expect(milestoneEvidenceRequired("BAHAN_TIBA")).toBe(true);
     expect(milestoneEvidenceRequired("START_CUTTING")).toBe(false);
+  });
+
+  it("mengagregasi status order induk tanpa mengubah status sub-order lain", () => {
+    expect(
+      aggregateOrderGroupStatus([
+        "IN_PRODUCTION",
+        "IN_PRODUCTION",
+        "FAILED",
+        "IN_PRODUCTION",
+      ])
+    ).toBe("PARTIALLY_FAILED");
+    expect(
+      aggregateOrderGroupStatus([
+        "COMPLETED",
+        "IN_PRODUCTION",
+        "COMPLETED",
+      ])
+    ).toBe("PARTIALLY_COMPLETED");
+    expect(() => aggregateOrderGroupStatus([])).toThrow(
+      "Order induk tidak memiliki sub-order"
+    );
   });
 });

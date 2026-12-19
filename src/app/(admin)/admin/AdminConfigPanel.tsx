@@ -305,6 +305,7 @@ export function AdminConfigPanel({
             fundingDeadlineHours: 72,
             autoConfirmMaterialHours: 48,
             autoConfirmQcDays: 5,
+            umkmInactivityDays: 5,
             umkmInactivityGraceHours: 72,
             disputeClaimWindowDays: 5,
             cancellationFeePercent: 2,
@@ -949,6 +950,27 @@ export function AdminConfigPanel({
               />
               <span className="text-[10px] text-[#6B7280]">
                 Pemicu rilis termin 2 (Default: 5 hari)
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#374151] mb-1">
+                Batas Tanpa Pembaruan Milestone (Hari Kerja)
+              </label>
+              <input
+                type="number"
+                min="1"
+                value={platform.umkmInactivityDays}
+                onChange={(e) =>
+                  setPlatform({
+                    ...platform,
+                    umkmInactivityDays: Number(e.target.value),
+                  })
+                }
+                className="w-full rounded-[4px] border border-[#D1D5DB] px-3 py-2 text-sm text-[#111827] focus:border-[#1D4ED8] focus:outline-none"
+              />
+              <span className="text-[10px] text-[#6B7280]">
+                Pengingat sebelum masa tenggang (Default: 5 hari kerja)
               </span>
             </div>
 

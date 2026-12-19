@@ -25,6 +25,7 @@ export interface PlatformParams {
   fundingDeadlineHours: number;
   autoConfirmMaterialHours: number;
   autoConfirmQcDays: number;
+  umkmInactivityDays: number;
   umkmInactivityGraceHours: number;
   disputeClaimWindowDays: number;
   cancellationFeePercent: number;
@@ -57,6 +58,7 @@ export const DEFAULT_PLATFORM_CONFIG: PlatformParams = {
   fundingDeadlineHours: 72, // 3 x 24 jam
   autoConfirmMaterialHours: 48, // 2 x 24 jam
   autoConfirmQcDays: 5, // 5 hari kerja
+  umkmInactivityDays: 5, // 5 hari kerja tanpa pembaruan milestone
   umkmInactivityGraceHours: 72, // 3 x 24 jam
   disputeClaimWindowDays: 5, // 5 hari kerja
   cancellationFeePercent: 2, // 2%
@@ -181,6 +183,10 @@ export function validatePlatformParams(
 
   if (params.autoConfirmQcDays < 1) {
     errors.push("Waktu konfirmasi otomatis QC harus minimal 1 hari kerja.");
+  }
+
+  if (params.umkmInactivityDays < 1) {
+    errors.push("Batas UMKM tidak aktif harus minimal 1 hari kerja.");
   }
 
   if (params.umkmInactivityGraceHours < 1) {

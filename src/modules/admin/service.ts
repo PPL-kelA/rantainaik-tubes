@@ -44,6 +44,7 @@ export async function loadPlatformConfig(): Promise<{
         fundingDeadlineHours: raw.fundingDeadlineHours,
         autoConfirmMaterialHours: raw.autoConfirmMaterialHours,
         autoConfirmQcDays: raw.autoConfirmQcDays,
+        umkmInactivityDays: raw.umkmInactivityDays,
         umkmInactivityGraceHours: raw.umkmInactivityGraceHours,
         disputeClaimWindowDays: raw.disputeClaimWindowDays,
         cancellationFeePercent: raw.cancellationFeePercent,

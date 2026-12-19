@@ -11,6 +11,45 @@ export async function getOrderEscrow(orderId: string) {
   });
 }
 
+export async function listAdminLedger() {
+  const [entries, balance, ledgerTotals] = await Promise.all([
+    db.escrowLedgerEntry.findMany({
+      where: { type: { not: "HOLD" } },
+      orderBy: { createdAt: "desc" },
+      take: 500,
+      include: {
+        escrowAccount: {
+          include: {
+            order: {
+              include: {
+                rfq: { include: { industryOrg: { select: { name: true } } } },
+                umkmOrg: { select: { name: true } },
+              },
+            },
+          },
+        },
+      },
+    }),
+    db.escrowAccount.aggregate({ _sum: { balance: true } }),
+    db.escrowLedgerEntry.groupBy({
+      by: ["type"],
+      _sum: { amount: true },
+    }),
+  ]);
+  const sumFor = (type: string) =>
+    ledgerTotals.find((row) => row.type === type)?._sum.amount ?? BigInt(0);
+  return {
+    entries,
+    totalHeld: balance._sum.balance ?? BigInt(0),
+    totals: {
+      deposit: sumFor("FUND_IN"),
+      released: sumFor("RELEASE"),
+      commission: sumFor("FEE"),
+      refunded: sumFor("REFUND"),
+    },
+  };
+}
+
 export async function fundEscrowInDb(input: {
   orderId: string;
   amount: bigint;
@@ -94,81 +133,6 @@ export async function fundEscrowInDb(input: {
     return tx.escrowAccount.findUnique({
       where: { id: order.escrowAccount.id },
       include: { entries: true, funding: true },
-    });
-  });
-}
-
-export async function releaseFundsInDb(input: {
-  milestoneId: string;
-  actorId?: string | null;
-}) {
-  return db.$transaction(async (tx) => {
-    const milestone = await tx.orderMilestone.findUnique({
-      where: { id: input.milestoneId },
-      include: { order: { include: { escrowAccount: true } } },
-    });
-    if (!milestone) throw new Error("Milestone tidak ditemukan");
-    if (milestone.status === "RELEASED")
-      throw new Error("Milestone sudah dirilis");
-    if (milestone.status !== "QC" && milestone.status !== "DISPUTED") {
-      throw new Error("Milestone belum siap rilis");
-    }
-    if (!milestone.order.escrowAccount)
-      throw new Error("Escrow account tidak ditemukan");
-
-    const account = milestone.order.escrowAccount;
-    const funding = await tx.funding.findUnique({
-      where: { escrowAccountId: account.id },
-    });
-    if (funding?.status !== "FUNDED") throw new Error("Order belum didanai");
-    const commissionPercent = (
-      await tx.platformConfig.findUnique({ where: { id: "default" } })
-    )?.commissionPercent;
-    if (commissionPercent == null)
-      throw new Error("Konfigurasi komisi tidak tersedia");
-
-    const amount = milestone.order.totalAmount;
-    const commission = (amount * BigInt(commissionPercent)) / BigInt(100);
-    const payout = amount - commission;
-    if (account.balance < payout)
-      throw new Error("Saldo escrow tidak mencukupi");
-
-    await tx.escrowLedgerEntry.createMany({
-      data: [
-        {
-          escrowAccountId: account.id,
-          type: "RELEASE",
-          amount: payout,
-          balanceBefore: account.balance,
-          balanceAfter: account.balance - payout,
-          referenceId: milestone.id,
-          idempotencyKey: `release:${milestone.id}`,
-          createdBy: input.actorId ?? null,
-        },
-        {
-          escrowAccountId: account.id,
-          type: "FEE",
-          amount: commission,
-          balanceBefore: account.balance - payout,
-          balanceAfter: BigInt(0),
-          referenceId: milestone.id,
-          idempotencyKey: `fee:${milestone.id}`,
-          createdBy: input.actorId ?? null,
-        },
-      ],
-      skipDuplicates: true,
-    });
-    await tx.escrowAccount.update({
-      where: { id: account.id },
-      data: { balance: BigInt(0) },
-    });
-    await tx.order.update({
-      where: { id: milestone.orderId },
-      data: { escrowStatus: "RELEASED", status: "COMPLETED" },
-    });
-    return tx.orderMilestone.update({
-      where: { id: milestone.id },
-      data: { status: "RELEASED", completedAt: new Date() },
     });
   });
 }
