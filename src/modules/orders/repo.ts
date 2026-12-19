@@ -39,7 +39,9 @@ export async function createOrders(input: {
   }>;
 }) {
   return db.$transaction(async (tx) => {
-    const existing = await tx.order.findFirst({ where: { rfqId: input.rfqId } });
+    const existing = await tx.order.findFirst({
+      where: { rfqId: input.rfqId },
+    });
     if (existing) return existing;
 
     const group =
@@ -92,7 +94,9 @@ export async function listIndustryOrders(industryOrgId: string) {
     include: {
       rfq: { select: { rfqNumber: true, title: true } },
       rfqLot: { select: { id: true, name: true } },
-      umkmOrg: { select: { id: true, name: true, city: true, verificationStatus: true } },
+      umkmOrg: {
+        select: { id: true, name: true, city: true, verificationStatus: true },
+      },
       milestones: { orderBy: { sequence: "asc" } },
       escrowAccount: true,
     },
@@ -116,20 +120,33 @@ export async function listUmkmOrders(umkmOrgId: string) {
 export async function getIndustryOrder(orderId: string, industryOrgId: string) {
   return db.order.findFirst({
     where: { id: orderId, rfq: { industryOrgId } },
-    include: { rfq: true, rfqLot: true, umkmOrg: true, milestones: true, escrowAccount: true },
+    include: {
+      rfq: true,
+      rfqLot: true,
+      umkmOrg: true,
+      milestones: true,
+      escrowAccount: true,
+    },
   });
 }
 
 export async function getUmkmOrder(orderId: string, umkmOrgId: string) {
   return db.order.findFirst({
     where: { id: orderId, umkmOrgId },
-    include: { rfq: true, rfqLot: true, umkmOrg: true, milestones: true, escrowAccount: true },
+    include: {
+      rfq: true,
+      rfqLot: true,
+      umkmOrg: true,
+      milestones: true,
+      escrowAccount: true,
+    },
   });
 }
 
 export async function transitionMilestoneInDb(
   milestoneId: string,
-  status: "FUNDED" | "IN_PRODUCTION" | "QC" | "RELEASED" | "CANCELLED" | "DISPUTED",
+  status:
+    "FUNDED" | "IN_PRODUCTION" | "QC" | "RELEASED" | "CANCELLED" | "DISPUTED",
   evidenceUrl?: string,
   evidenceNote?: string
 ) {
@@ -139,7 +156,8 @@ export async function transitionMilestoneInDb(
       status,
       evidenceUrl: evidenceUrl ?? null,
       evidenceNote: evidenceNote ?? null,
-      completedAt: status === "RELEASED" || status === "CANCELLED" ? new Date() : null,
+      completedAt:
+        status === "RELEASED" || status === "CANCELLED" ? new Date() : null,
     },
   });
 }

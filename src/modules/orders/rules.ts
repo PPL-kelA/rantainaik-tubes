@@ -8,19 +8,18 @@ export type MilestoneState =
   | "DISPUTED";
 
 export type MilestoneEvent =
-  | "FUNDED"
-  | "START_PRODUCTION"
-  | "QC_READY"
-  | "RELEASE"
-  | "CANCEL"
-  | "DISPUTE";
+  "FUNDED" | "START_PRODUCTION" | "QC_READY" | "RELEASE" | "CANCEL" | "DISPUTE";
 
-export function validateSubOrderTotals(orderTotal: number, subTotals: number[]) {
+export function validateSubOrderTotals(
+  orderTotal: number,
+  subTotals: number[]
+) {
   if (!Number.isSafeInteger(orderTotal) || orderTotal < 0) {
     return { isValid: false, error: "Total order tidak valid" };
   }
   const subTotal = subTotals.reduce((sum, value) => sum + value, 0);
-  if (!subTotals.length) return { isValid: false, error: "Tidak ada sub-order" };
+  if (!subTotals.length)
+    return { isValid: false, error: "Tidak ada sub-order" };
   if (!subTotals.every((value) => Number.isSafeInteger(value) && value >= 0)) {
     return { isValid: false, error: "Total sub-order tidak valid" };
   }
@@ -37,9 +36,16 @@ export function transitionMilestone(
   from: MilestoneState,
   event: MilestoneEvent
 ): MilestoneState {
-  const allowed: Record<MilestoneState, Partial<Record<MilestoneEvent, MilestoneState>>> = {
+  const allowed: Record<
+    MilestoneState,
+    Partial<Record<MilestoneEvent, MilestoneState>>
+  > = {
     PENDING: { FUNDED: "FUNDED", CANCEL: "CANCELLED", DISPUTE: "DISPUTED" },
-    FUNDED: { START_PRODUCTION: "IN_PRODUCTION", CANCEL: "CANCELLED", DISPUTE: "DISPUTED" },
+    FUNDED: {
+      START_PRODUCTION: "IN_PRODUCTION",
+      CANCEL: "CANCELLED",
+      DISPUTE: "DISPUTED",
+    },
     IN_PRODUCTION: { QC_READY: "QC", CANCEL: "CANCELLED", DISPUTE: "DISPUTED" },
     QC: { RELEASE: "RELEASED", CANCEL: "CANCELLED", DISPUTE: "DISPUTED" },
     DISPUTED: { RELEASE: "RELEASED", CANCEL: "CANCELLED" },
@@ -52,5 +58,7 @@ export function transitionMilestone(
 }
 
 export function milestoneEvidenceRequired(stage: string) {
-  return stage === "BAHAN_TIBA" || stage === "QC_INTERNAL" || stage === "SIAP_KIRIM";
+  return (
+    stage === "BAHAN_TIBA" || stage === "QC_INTERNAL" || stage === "SIAP_KIRIM"
+  );
 }

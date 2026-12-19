@@ -4,7 +4,9 @@ export async function getOrderEscrow(orderId: string) {
   return db.order.findUnique({
     where: { id: orderId },
     include: {
-      escrowAccount: { include: { funding: true, entries: { orderBy: { createdAt: "asc" } } } },
+      escrowAccount: {
+        include: { funding: true, entries: { orderBy: { createdAt: "asc" } } },
+      },
     },
   });
 }
@@ -20,7 +22,8 @@ export async function fundEscrowInDb(input: {
       where: { id: input.orderId },
       include: { escrowAccount: { include: { funding: true } } },
     });
-    if (!order?.escrowAccount) throw new Error("Escrow account tidak ditemukan");
+    if (!order?.escrowAccount)
+      throw new Error("Escrow account tidak ditemukan");
     const funding = order.escrowAccount.funding[0];
     if (funding?.status === "FUNDED") return order.escrowAccount;
     if (new Date() > input.deadlineAt) {
@@ -77,7 +80,12 @@ export async function fundEscrowInDb(input: {
         deadlineAt: input.deadlineAt,
         fundedAt: new Date(),
       },
-      update: { status: "FUNDED", amount: input.amount, deadlineAt: input.deadlineAt, fundedAt: new Date() },
+      update: {
+        status: "FUNDED",
+        amount: input.amount,
+        deadlineAt: input.deadlineAt,
+        fundedAt: new Date(),
+      },
     });
     await tx.order.update({
       where: { id: input.orderId },
@@ -100,22 +108,30 @@ export async function releaseFundsInDb(input: {
       include: { order: { include: { escrowAccount: true } } },
     });
     if (!milestone) throw new Error("Milestone tidak ditemukan");
-    if (milestone.status === "RELEASED") throw new Error("Milestone sudah dirilis");
+    if (milestone.status === "RELEASED")
+      throw new Error("Milestone sudah dirilis");
     if (milestone.status !== "QC" && milestone.status !== "DISPUTED") {
       throw new Error("Milestone belum siap rilis");
     }
-    if (!milestone.order.escrowAccount) throw new Error("Escrow account tidak ditemukan");
+    if (!milestone.order.escrowAccount)
+      throw new Error("Escrow account tidak ditemukan");
 
     const account = milestone.order.escrowAccount;
-    const funding = await tx.funding.findUnique({ where: { escrowAccountId: account.id } });
+    const funding = await tx.funding.findUnique({
+      where: { escrowAccountId: account.id },
+    });
     if (funding?.status !== "FUNDED") throw new Error("Order belum didanai");
-    const commissionPercent = (await tx.platformConfig.findUnique({ where: { id: "default" } }))?.commissionPercent;
-    if (commissionPercent == null) throw new Error("Konfigurasi komisi tidak tersedia");
+    const commissionPercent = (
+      await tx.platformConfig.findUnique({ where: { id: "default" } })
+    )?.commissionPercent;
+    if (commissionPercent == null)
+      throw new Error("Konfigurasi komisi tidak tersedia");
 
     const amount = milestone.order.totalAmount;
     const commission = (amount * BigInt(commissionPercent)) / BigInt(100);
     const payout = amount - commission;
-    if (account.balance < payout) throw new Error("Saldo escrow tidak mencukupi");
+    if (account.balance < payout)
+      throw new Error("Saldo escrow tidak mencukupi");
 
     await tx.escrowLedgerEntry.createMany({
       data: [
@@ -161,7 +177,9 @@ export async function upsertPayoutAccount(
   organizationId: string,
   input: { bank: string; accountNumber: string; ownerName: string }
 ) {
-  const existing = await db.payoutAccount.findFirst({ where: { organizationId } });
+  const existing = await db.payoutAccount.findFirst({
+    where: { organizationId },
+  });
   if (existing) {
     return db.payoutAccount.update({ where: { id: existing.id }, data: input });
   }

@@ -1,9 +1,16 @@
 import { audit } from "@/modules/audit/service";
 import { loadPlatformConfig } from "@/modules/admin/service";
-import { milestoneEvidenceRequired, transitionMilestone, validateSubOrderTotals } from "./rules";
+import {
+  milestoneEvidenceRequired,
+  transitionMilestone,
+  validateSubOrderTotals,
+} from "./rules";
 import * as repo from "./repo";
 
-export async function createOrderFromWinners(rfqId: string, actorId?: string | null) {
+export async function createOrderFromWinners(
+  rfqId: string,
+  actorId?: string | null
+) {
   const rfq = await repo.findRfqAwardWinners(rfqId);
   if (!rfq) throw new Error("RFQ tidak ditemukan");
   if (rfq.status !== "AWARDED" && rfq.status !== "AWARDED_PARTIAL") {
@@ -43,7 +50,9 @@ export async function createOrderFromWinners(rfqId: string, actorId?: string | n
       }
     }
   } else {
-    const winner = rfq.quotations.find((quotation) => quotation.status === "ACCEPTED");
+    const winner = rfq.quotations.find(
+      (quotation) => quotation.status === "ACCEPTED"
+    );
     if (winner) {
       winners.push({
         quotationId: winner.id,
@@ -59,14 +68,28 @@ export async function createOrderFromWinners(rfqId: string, actorId?: string | n
     }
   }
 
-  if (!winners.length) throw new Error("Tidak ada pemenang yang dapat dibuat menjadi order");
-  const total = winners.reduce((sum, winner) => sum + winner.totalAmount, BigInt(0));
-  const validation = validateSubOrderTotals(Number(total), winners.map((winner) => Number(winner.totalAmount)));
-  if (!validation.isValid) throw new Error(validation.error ?? "Total sub-order tidak valid");
+  if (!winners.length)
+    throw new Error("Tidak ada pemenang yang dapat dibuat menjadi order");
+  const total = winners.reduce(
+    (sum, winner) => sum + winner.totalAmount,
+    BigInt(0)
+  );
+  const validation = validateSubOrderTotals(
+    Number(total),
+    winners.map((winner) => Number(winner.totalAmount))
+  );
+  if (!validation.isValid)
+    throw new Error(validation.error ?? "Total sub-order tidak valid");
 
   const now = Date.now();
   const milestones = [
-    { stage: "BAHAN_TIBA", sequence: 1, dueAt: new Date(now + config.params.autoConfirmMaterialHours * 60 * 60 * 1000) },
+    {
+      stage: "BAHAN_TIBA",
+      sequence: 1,
+      dueAt: new Date(
+        now + config.params.autoConfirmMaterialHours * 60 * 60 * 1000
+      ),
+    },
     { stage: "START_CUTTING", sequence: 2, dueAt: rfq.targetDeliveryDate },
     { stage: "START_SEWING", sequence: 3, dueAt: rfq.targetDeliveryDate },
     { stage: "QC_INTERNAL", sequence: 4, dueAt: rfq.targetDeliveryDate },
@@ -92,24 +115,37 @@ export async function createOrderFromWinners(rfqId: string, actorId?: string | n
 
 export async function transitionOrderMilestone(
   milestoneId: string,
-  from: "PENDING" | "FUNDED" | "IN_PRODUCTION" | "QC" | "RELEASED" | "CANCELLED" | "DISPUTED",
-  event: "FUNDED" | "START_PRODUCTION" | "QC_READY" | "RELEASE" | "CANCEL" | "DISPUTE",
+  from:
+    | "PENDING"
+    | "FUNDED"
+    | "IN_PRODUCTION"
+    | "QC"
+    | "RELEASED"
+    | "CANCELLED"
+    | "DISPUTED",
+  event:
+    | "FUNDED"
+    | "START_PRODUCTION"
+    | "QC_READY"
+    | "RELEASE"
+    | "CANCEL"
+    | "DISPUTE",
   evidenceUrl?: string,
   evidenceNote?: string,
   stage = "",
   actorId?: string | null
 ) {
   const next = transitionMilestone(from, event) as
-    | "FUNDED"
-    | "IN_PRODUCTION"
-    | "QC"
-    | "RELEASED"
-    | "CANCELLED"
-    | "DISPUTED";
+    "FUNDED" | "IN_PRODUCTION" | "QC" | "RELEASED" | "CANCELLED" | "DISPUTED";
   if (milestoneEvidenceRequired(stage) && !evidenceUrl) {
     throw new Error("Bukti foto wajib diunggah sebelum transisi milestone");
   }
-  const milestone = await repo.transitionMilestoneInDb(milestoneId, next, evidenceUrl, evidenceNote);
+  const milestone = await repo.transitionMilestoneInDb(
+    milestoneId,
+    next,
+    evidenceUrl,
+    evidenceNote
+  );
   await audit({
     entity: "MILESTONE",
     entityId: milestoneId,

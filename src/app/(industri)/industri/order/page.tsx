@@ -26,20 +26,20 @@ export default async function IndustriOrderEscrowPage() {
     const last = order.milestones.find((item) => item.stage === "SIAP_KIRIM");
     const status =
       order.status === "QC_PASSED" ||
-            order.status === "QC_PASSED_WITH_NOTES" ||
-            order.status === "REWORK"
-          ? "IN_QC"
-          : order.status === "COMPLETED"
-            ? "COMPLETED"
-            : order.status === "CANCELLED" || order.status === "FAILED"
-              ? "DISPUTED"
-              : order.status === "IN_PRODUCTION" ||
-                  order.status === "MATERIAL_READY" ||
-                  order.status === "READY_TO_SHIP" ||
-                  order.status === "SHIPPED" ||
-                  order.status === "RECEIVED"
-                ? "IN_PRODUCTION"
-                : "AWAITING_FUNDING";
+      order.status === "QC_PASSED_WITH_NOTES" ||
+      order.status === "REWORK"
+        ? "IN_QC"
+        : order.status === "COMPLETED"
+          ? "COMPLETED"
+          : order.status === "CANCELLED" || order.status === "FAILED"
+            ? "DISPUTED"
+            : order.status === "IN_PRODUCTION" ||
+                order.status === "MATERIAL_READY" ||
+                order.status === "READY_TO_SHIP" ||
+                order.status === "SHIPPED" ||
+                order.status === "RECEIVED"
+              ? "IN_PRODUCTION"
+              : "AWAITING_FUNDING";
     const total = Number(order.totalAmount);
     return {
       id: order.id,

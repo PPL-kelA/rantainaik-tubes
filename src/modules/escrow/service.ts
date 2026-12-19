@@ -9,7 +9,8 @@ export async function fundEscrow(orderId: string, actorId?: string | null) {
   if (!order) throw new Error("Order tidak ditemukan");
   const config = await loadPlatformConfig();
   const deadlineAt = new Date(
-    order.createdAt.getTime() + config.params.fundingDeadlineHours * 60 * 60 * 1000
+    order.createdAt.getTime() +
+      config.params.fundingDeadlineHours * 60 * 60 * 1000
   );
   const account = await repo.fundEscrowInDb({
     orderId,
@@ -22,7 +23,10 @@ export async function fundEscrow(orderId: string, actorId?: string | null) {
     entityId: orderId,
     action: "ESCROW_FUNDED",
     actorId,
-    details: { amount: order.totalAmount.toString(), deadlineAt: deadlineAt.toISOString() },
+    details: {
+      amount: order.totalAmount.toString(),
+      deadlineAt: deadlineAt.toISOString(),
+    },
   });
   return account;
 }

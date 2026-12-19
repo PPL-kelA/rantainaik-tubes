@@ -34,10 +34,15 @@ export default async function UmkmOrderPage() {
         </div>
       ) : (
         orders.map((order) => (
-          <section key={order.id} className="border-t border-[#E5E7EB] px-6 py-5">
+          <section
+            key={order.id}
+            className="border-t border-[#E5E7EB] px-6 py-5"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="font-mono text-xs text-[#5B6475]">{order.orderNumber}</p>
+                <p className="font-mono text-xs text-[#5B6475]">
+                  {order.orderNumber}
+                </p>
                 <h2 className="mt-1 font-heading text-lg font-semibold text-[#0E1422]">
                   {order.rfq.title}
                 </h2>
@@ -46,9 +51,14 @@ export default async function UmkmOrderPage() {
             </div>
             <div className="mt-4 divide-y divide-[#E5E7EB] border-y border-[#E5E7EB]">
               {order.milestones.map((milestone) => (
-                <div key={milestone.id} className="flex items-center justify-between py-3">
+                <div
+                  key={milestone.id}
+                  className="flex items-center justify-between py-3"
+                >
                   <div>
-                    <p className="text-sm font-medium text-[#0E1422]">{milestone.stage}</p>
+                    <p className="text-sm font-medium text-[#0E1422]">
+                      {milestone.stage}
+                    </p>
                     {milestone.evidenceUrl && (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
