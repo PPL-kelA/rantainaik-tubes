@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import * as repo from "./evaluation-repo";
 import { canTransitionSampleStatus, validateLotAward } from "./evaluation";
+import { createOrderFromWinners } from "@/modules/orders/service";
 
 const shortlistSchema = z.object({
   rfqId: z.string().min(1),
@@ -150,6 +151,16 @@ export async function setLotAwardAction(rawInput: unknown) {
       await repo.setLotAward({ ...input, rfqLotId: input.rfqLotId as string });
     } else {
       await repo.setQuotationWinner(input.rfqId, input.quotationId);
+    }
+    if (input.status === "WON") {
+      if (rfq.allocationMode === "TUNGGAL") {
+        await createOrderFromWinners(input.rfqId, session.user.id);
+      } else {
+        const unawardedLots = await repo.countUnawardedLots(input.rfqId);
+        if (unawardedLots === 0) {
+          await createOrderFromWinners(input.rfqId, session.user.id);
+        }
+      }
     }
     revalidatePath("/industri/penawaran");
     revalidatePath(`/industri/rfq/${input.rfqId}`);

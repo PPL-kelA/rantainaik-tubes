@@ -2,11 +2,12 @@
 
 > File ini adalah **memori bersama** antar sesi dan antar akun. Agen membacanya di awal sesi dan memperbaruinya di akhir sesi (`/handoff`). Tulis ringkas dan konkret.
 
-**Terakhir diperbarui:** 2026-12-18, oleh: Hermes (merge `origin/main` ke `PBI-151_PBI-152` + eksekusi change_after_demo.md item Major)
-**Branch aktif:** PBI-151_PBI-152
+**Terakhir diperbarui:** 2026-12-19, oleh: Copilot (implementasi PBI-162/PBI-163 dan bagian PBI-164 s.d. PBI-170)
+**Branch aktif:** feat/pbi-162-163-orders-escrow
 **Fase / sprint:** T8–T10 (PBI-137 s.d. PBI-139) — Skema, Rules, Unit Test, & UI Wizard Lot
 
 ## Status ringkas
+- **PBI-162/PBI-163 (2026-12-19)**: ditambahkan skema Prisma `OrderGroup`, `Order`, `OrderMilestone`, `EscrowAccount`, `EscrowLedgerEntry`, `Funding`, dan `PayoutAccount` beserta migrasi SQL. Ditambahkan rules order/milestone, service pembuatan order idempoten dari pemenang, aturan escrow/komisi, pendanaan escrow, rilis bertahap berbasis milestone, serta guard role pada service rilis. Halaman industri kini mengambil order real; halaman UMKM `/umkm/order` menampilkan sub-order milik organisasi. Tes aturan PBI-164/166/168–170 lulus, typecheck dan lint file terkait lulus.
 - **Incident deployment 2026-12-18 (DIPULIHKAN)**: semua halaman `/industri/*` yang memanggil `listRfqs()` 500 di Vercel (`rantainaik-tubes-v2.vercel.app`) karena commit `3a84b33` mengubah `schema.prisma` tanpa migrasi — DB produksi belum punya kolom/tabel baru (`P2022: column rfqs.allow_backup_lot does not exist`). Diperbaiki dengan `npx prisma db push` (add-only) langsung ke Neon. Verifikasi pasca-fix: `/industri`, `/industri/rfq`, `/industri/mitra`, `/industri/order`, `/industri/penawaran`, `/industri/profil`, `/industri/rfq/baru` semua 200 dengan akun demo Industri. Catatan & keputusan: `docs/DECISIONS.md` D-017. Perubahan skema berikutnya wajib disertai migrasi (pertimbangkan `prisma migrate dev`), dan `db push` pada perubahan destruktif dilarang tanpa konfirmasi.
 
 - **Perbaikan CI PBI-140/PBI-146**: pembagian sisa qty lot diseimbangkan secara global agar contoh RFQ-0008 cocok dengan spec; tes Q-05 kini memeriksa pesan tenggat sesuai kapitalisasi. Verifikasi: 115/115 unit test lulus, typecheck dan lint pada file terkait lulus.

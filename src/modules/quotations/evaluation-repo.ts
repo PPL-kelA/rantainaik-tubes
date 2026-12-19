@@ -77,6 +77,12 @@ export async function countLotWinners(rfqLotId: string, umkmOrgId: string) {
   });
 }
 
+export async function countUnawardedLots(rfqId: string) {
+  return db.rfqLot.count({
+    where: { rfqId, status: { not: "WON" } },
+  });
+}
+
 export async function listIndustrySampleRequests(industryOrgId: string) {
   return db.sampleRequest.findMany({
     where: { rfq: { industryOrgId } },

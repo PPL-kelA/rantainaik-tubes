@@ -31,7 +31,7 @@ export interface OrderEscrowItem {
   stage2Amount: number; // 70%
   platformCommission: number; // 5%
   escrowStatus:
-    "AWAITING_FUNDING" | "FUNDED" | "PARTIALLY_RELEASED" | "RELEASED";
+    "AWAITING_FUNDING" | "FUNDED" | "PARTIALLY_RELEASED" | "RELEASED" | "DISPUTED" | "PARTIALLY_REFUNDED" | "REFUNDED" | "EXPIRED";
   orderStatus:
     "AWAITING_FUNDING" | "IN_PRODUCTION" | "IN_QC" | "COMPLETED" | "DISPUTED";
   milestones: {

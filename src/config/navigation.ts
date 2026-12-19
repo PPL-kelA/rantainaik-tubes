@@ -116,7 +116,7 @@ export const NAVIGATION_CONFIG: Record<string, NavGroup[]> = {
         },
         {
           title: "Dana & Escrow",
-          href: "/umkm#dana",
+          href: "/umkm/order",
           icon: CreditCard,
         },
       ],

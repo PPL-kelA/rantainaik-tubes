@@ -104,6 +104,8 @@ model Organization {
   rfqQuestionsAsked  RfqQuestion[]        @relation("RfqQuestionsAsked")
   rfqInvitations     RfqInvitation[]      @relation("RfqInvitations")
   quotations         Quotation[]          @relation("UmkmQuotations")
+  wonOrders          Order[]              @relation("UmkmOrders")
+  payoutAccounts     PayoutAccount[]
 
   @@map("organizations")
 }
@@ -407,6 +409,8 @@ model Rfq {
   quotations          Quotation[]
   quotationShortlists QuotationShortlist[]
   sampleRequests      SampleRequest[]
+  orderGroups         OrderGroup[]
+  orders              Order[]
 
   @@index([industryOrgId])
   @@index([status])
@@ -479,6 +483,7 @@ model RfqLot {
   sizes          RfqLotSize[]
   shortlists     QuotationShortlist[]
   sampleRequests SampleRequest[]
+  orders         Order[]
 
   @@unique([rfqId, name])
   @@index([rfqId])
@@ -578,6 +583,7 @@ model Quotation {
   lots           QuotationLot[]
   shortlists     QuotationShortlist[]
   sampleRequests SampleRequest[]
+  orders         Order[]
   rfq            Rfq                   @relation(fields: [rfqId], references: [id], onDelete: Cascade)
   umkmOrg        Organization          @relation("UmkmQuotations", fields: [umkmOrgId], references: [id], onDelete: Cascade)
 
@@ -758,4 +764,190 @@ model RfqInvitation {
   @@index([rfqId])
   @@index([umkmOrgId])
   @@map("rfq_invitations")
+}
+
+enum OrderStatus {
+  AWAITING_FUNDING
+  CONFIRMED
+  MATERIAL_READY
+  IN_PRODUCTION
+  READY_TO_SHIP
+  SHIPPED
+  RECEIVED
+  QC_PASSED
+  QC_PASSED_WITH_NOTES
+  QC_FAILED
+  REWORK
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+enum OrderEscrowStatus {
+  AWAITING_FUNDING
+  FUNDED
+  PARTIALLY_RELEASED
+  RELEASED
+  DISPUTED
+  PARTIALLY_REFUNDED
+  REFUNDED
+  EXPIRED
+}
+
+enum MilestoneStatus {
+  PENDING
+  FUNDED
+  IN_PRODUCTION
+  QC
+  RELEASED
+  CANCELLED
+  DISPUTED
+}
+
+enum EscrowLedgerType {
+  FUND_IN
+  HOLD
+  RELEASE
+  REFUND
+  FEE
+  COMPENSATION
+  REVERSAL
+}
+
+enum FundingStatus {
+  PENDING
+  FUNDED
+  EXPIRED
+  CANCELLED
+}
+
+model OrderGroup {
+  id        String      @id @default(cuid())
+  rfqId     String      @map("rfq_id")
+  status    OrderStatus @default(AWAITING_FUNDING)
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  rfq    Rfq     @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@unique([rfqId])
+  @@index([rfqId])
+  @@map("order_groups")
+}
+
+model Order {
+  id               String            @id @default(cuid())
+  orderNumber      String            @unique @map("order_number")
+  rfqId            String            @map("rfq_id")
+  quotationId      String            @map("quotation_id")
+  rfqLotId         String?           @map("rfq_lot_id")
+  orderGroupId     String?           @map("order_group_id")
+  umkmOrgId        String            @map("umkm_org_id")
+  totalAmount      BigInt            @map("total_amount")
+  snapshot         Json
+  status           OrderStatus       @default(AWAITING_FUNDING)
+  escrowStatus     OrderEscrowStatus @default(AWAITING_FUNDING) @map("escrow_status")
+  targetDeliveryAt DateTime          @map("target_delivery_at")
+  actualDeliveryAt DateTime?         @map("actual_delivery_at")
+  createdAt        DateTime          @default(now()) @map("created_at")
+  updatedAt        DateTime          @updatedAt @map("updated_at")
+
+  rfq           Rfq              @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  quotation     Quotation        @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  rfqLot        RfqLot?          @relation(fields: [rfqLotId], references: [id], onDelete: SetNull)
+  orderGroup    OrderGroup?      @relation(fields: [orderGroupId], references: [id], onDelete: Cascade)
+  umkmOrg       Organization     @relation("UmkmOrders", fields: [umkmOrgId], references: [id], onDelete: Cascade)
+  milestones    OrderMilestone[]
+  escrowAccount EscrowAccount?
+
+  @@unique([rfqId, quotationId, rfqLotId])
+  @@index([rfqId])
+  @@index([umkmOrgId])
+  @@index([orderGroupId])
+  @@map("orders")
+}
+
+model OrderMilestone {
+  id           String          @id @default(cuid())
+  orderId      String          @map("order_id")
+  stage        String
+  sequence     Int
+  status       MilestoneStatus @default(PENDING)
+  dueAt        DateTime        @map("due_at")
+  evidenceUrl  String?         @map("evidence_url")
+  evidenceNote String?         @map("evidence_note") @db.Text
+  completedAt  DateTime?       @map("completed_at")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, sequence])
+  @@index([orderId, status])
+  @@map("order_milestones")
+}
+
+model EscrowAccount {
+  id        String   @id @default(cuid())
+  orderId   String   @unique @map("order_id")
+  balance   BigInt   @default(0)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  order   Order               @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  entries EscrowLedgerEntry[]
+  funding Funding[]
+
+  @@map("escrow_accounts")
+}
+
+model EscrowLedgerEntry {
+  id              String           @id @default(cuid())
+  escrowAccountId String           @map("escrow_account_id")
+  type            EscrowLedgerType
+  amount          BigInt
+  balanceBefore   BigInt           @map("balance_before")
+  balanceAfter    BigInt           @map("balance_after")
+  referenceId     String?          @map("reference_id")
+  idempotencyKey  String           @unique @map("idempotency_key")
+  createdBy       String?          @map("created_by")
+  createdAt       DateTime         @default(now()) @map("created_at")
+
+  escrowAccount EscrowAccount @relation(fields: [escrowAccountId], references: [id], onDelete: Cascade)
+
+  @@index([escrowAccountId, createdAt])
+  @@map("escrow_ledger_entries")
+}
+
+model Funding {
+  id              String        @id @default(cuid())
+  escrowAccountId String        @map("escrow_account_id")
+  amount          BigInt
+  status          FundingStatus @default(PENDING)
+  deadlineAt      DateTime      @map("deadline_at")
+  fundedAt        DateTime?     @map("funded_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  escrowAccount EscrowAccount @relation(fields: [escrowAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([escrowAccountId])
+  @@map("fundings")
+}
+
+model PayoutAccount {
+  id             String   @id @default(cuid())
+  organizationId String   @map("organization_id")
+  bank           String
+  accountNumber  String   @map("account_number")
+  ownerName      String   @map("owner_name")
+  verified       Boolean  @default(false)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@map("payout_accounts")
 }
