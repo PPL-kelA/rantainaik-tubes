@@ -314,6 +314,7 @@ model PlatformConfig {
   fundingDeadlineHours     Int      @default(72) @map("funding_deadline_hours")
   autoConfirmMaterialHours Int      @default(48) @map("auto_confirm_material_hours")
   autoConfirmQcDays        Int      @default(5) @map("auto_confirm_qc_days")
+  umkmInactivityDays       Int      @default(5) @map("umkm_inactivity_days")
   umkmInactivityGraceHours Int      @default(72) @map("umkm_inactivity_grace_hours")
   disputeClaimWindowDays   Int      @default(5) @map("dispute_claim_window_days")
   cancellationFeePercent   Int      @default(2) @map("cancellation_fee_percent")
@@ -778,6 +779,8 @@ enum OrderStatus {
   QC_PASSED_WITH_NOTES
   QC_FAILED
   REWORK
+  PARTIALLY_COMPLETED
+  PARTIALLY_FAILED
   COMPLETED
   CANCELLED
   FAILED
@@ -821,6 +824,35 @@ enum FundingStatus {
   CANCELLED
 }
 
+enum QcResult {
+  PASSED
+  PASSED_WITH_NOTES
+  FAILED
+}
+
+enum QcDefectType {
+  SEWING
+  SIZE
+  FABRIC_STAIN
+  DECORATION
+  LABEL_PACKING
+  LOT_VARIATION
+}
+
+enum DisputeStatus {
+  OPEN
+  WAITING_RESPONSE
+  UNDER_REVIEW
+  RESOLVED
+}
+
+enum DisputeDecision {
+  RELEASE_FULL
+  REFUND_FULL
+  SPLIT
+  REWORK_FIRST
+}
+
 model OrderGroup {
   id        String      @id @default(cuid())
   rfqId     String      @map("rfq_id")
@@ -837,21 +869,27 @@ model OrderGroup {
 }
 
 model Order {
-  id               String            @id @default(cuid())
-  orderNumber      String            @unique @map("order_number")
-  rfqId            String            @map("rfq_id")
-  quotationId      String            @map("quotation_id")
-  rfqLotId         String?           @map("rfq_lot_id")
-  orderGroupId     String?           @map("order_group_id")
-  umkmOrgId        String            @map("umkm_org_id")
-  totalAmount      BigInt            @map("total_amount")
-  snapshot         Json
-  status           OrderStatus       @default(AWAITING_FUNDING)
-  escrowStatus     OrderEscrowStatus @default(AWAITING_FUNDING) @map("escrow_status")
-  targetDeliveryAt DateTime          @map("target_delivery_at")
-  actualDeliveryAt DateTime?         @map("actual_delivery_at")
-  createdAt        DateTime          @default(now()) @map("created_at")
-  updatedAt        DateTime          @updatedAt @map("updated_at")
+  id                       String            @id @default(cuid())
+  orderNumber              String            @unique @map("order_number")
+  rfqId                    String            @map("rfq_id")
+  quotationId              String            @map("quotation_id")
+  rfqLotId                 String?           @map("rfq_lot_id")
+  orderGroupId             String?           @map("order_group_id")
+  umkmOrgId                String            @map("umkm_org_id")
+  totalAmount              BigInt            @map("total_amount")
+  snapshot                 Json
+  status                   OrderStatus       @default(AWAITING_FUNDING)
+  escrowStatus             OrderEscrowStatus @default(AWAITING_FUNDING) @map("escrow_status")
+  targetDeliveryAt         DateTime          @map("target_delivery_at")
+  actualDeliveryAt         DateTime?         @map("actual_delivery_at")
+  onTimeDelivery           Boolean?          @map("on_time_delivery")
+  rejectRate               Float?            @map("reject_rate")
+  receivedAt               DateTime?         @map("received_at")
+  reworkDueAt              DateTime?         @map("rework_due_at")
+  inactivityReminderSentAt DateTime?         @map("inactivity_reminder_sent_at")
+  inactivityGraceUntil     DateTime?         @map("inactivity_grace_until")
+  createdAt                DateTime          @default(now()) @map("created_at")
+  updatedAt                DateTime          @updatedAt @map("updated_at")
 
   rfq           Rfq              @relation(fields: [rfqId], references: [id], onDelete: Cascade)
   quotation     Quotation        @relation(fields: [quotationId], references: [id], onDelete: Cascade)
@@ -860,12 +898,90 @@ model Order {
   umkmOrg       Organization     @relation("UmkmOrders", fields: [umkmOrgId], references: [id], onDelete: Cascade)
   milestones    OrderMilestone[]
   escrowAccount EscrowAccount?
+  qcRecords     QcRecord[]
+  disputes      Dispute[]
 
   @@unique([rfqId, quotationId, rfqLotId])
   @@index([rfqId])
   @@index([umkmOrgId])
   @@index([orderGroupId])
   @@map("orders")
+}
+
+model QcRecord {
+  id              String   @id @default(cuid())
+  orderId         String   @map("order_id")
+  result          QcResult
+  acceptedBySize  Json     @map("accepted_by_size")
+  rejectedBySize  Json     @map("rejected_by_size")
+  note            String?  @db.Text
+  evidenceUrls    String[] @default([]) @map("evidence_urls")
+  isReinspection  Boolean  @default(false) @map("is_reinspection")
+  createdByUserId String   @map("created_by_user_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  order   Order      @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  defects QcDefect[]
+
+  @@index([orderId, createdAt])
+  @@map("qc_records")
+}
+
+model QcDefect {
+  id         String       @id @default(cuid())
+  qcRecordId String       @map("qc_record_id")
+  type       QcDefectType
+  size       String
+  quantity   Int
+  createdAt  DateTime     @default(now()) @map("created_at")
+
+  qcRecord QcRecord @relation(fields: [qcRecordId], references: [id], onDelete: Cascade)
+
+  @@index([qcRecordId, type])
+  @@map("qc_defects")
+}
+
+model Dispute {
+  id                   String            @id @default(cuid())
+  orderId              String            @map("order_id")
+  openedByOrgId        String            @map("opened_by_org_id")
+  reason               String
+  demand               String
+  description          String?           @db.Text
+  demandAmount         BigInt?           @map("demand_amount")
+  status               DisputeStatus     @default(OPEN)
+  frozenAmount         BigInt            @map("frozen_amount")
+  previousEscrowStatus OrderEscrowStatus @map("previous_escrow_status")
+  responseDeadlineAt   DateTime          @map("response_deadline_at")
+  decision             DisputeDecision?
+  splitCompensation    BigInt?           @map("split_compensation")
+  decisionReason       String?           @map("decision_reason") @db.Text
+  decidedByUserId      String?           @map("decided_by_user_id")
+  decidedAt            DateTime?         @map("decided_at")
+  reworkDueAt          DateTime?         @map("rework_due_at")
+  createdAt            DateTime          @default(now()) @map("created_at")
+  updatedAt            DateTime          @updatedAt @map("updated_at")
+
+  order    Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  evidence DisputeEvidence[]
+
+  @@index([orderId, status])
+  @@index([status, responseDeadlineAt])
+  @@map("disputes")
+}
+
+model DisputeEvidence {
+  id             String   @id @default(cuid())
+  disputeId      String   @map("dispute_id")
+  organizationId String   @map("organization_id")
+  fileUrl        String?  @map("file_url")
+  text           String?  @db.Text
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+
+  @@index([disputeId, createdAt])
+  @@map("dispute_evidence")
 }
 
 model OrderMilestone {

@@ -65,6 +65,7 @@ describe("Admin Configuration Service", () => {
       fundingDeadlineHours: 48,
       autoConfirmMaterialHours: 48,
       autoConfirmQcDays: 7,
+      umkmInactivityDays: 5,
       umkmInactivityGraceHours: 72,
       disputeClaimWindowDays: 7,
       cancellationFeePercent: 3,

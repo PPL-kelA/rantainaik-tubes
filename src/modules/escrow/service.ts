@@ -31,25 +31,6 @@ export async function fundEscrow(orderId: string, actorId?: string | null) {
   return account;
 }
 
-export async function releaseFunds(
-  milestoneId: string,
-  role: "ADMIN" | "SYSTEM",
-  actorId?: string | null
-) {
-  if (role !== "ADMIN" && role !== "SYSTEM") {
-    throw new Error("Hanya admin atau sistem yang dapat memicu rilis dana");
-  }
-  const milestone = await repo.releaseFundsInDb({ milestoneId, actorId });
-  await audit({
-    entity: "MILESTONE",
-    entityId: milestoneId,
-    action: "FUNDS_RELEASED",
-    actorId,
-    details: { milestoneId },
-  });
-  return milestone;
-}
-
 export async function savePayoutAccount(
   organizationId: string,
   rawInput: unknown

@@ -121,11 +121,39 @@ export async function getIndustryOrder(orderId: string, industryOrgId: string) {
   return db.order.findFirst({
     where: { id: orderId, rfq: { industryOrgId } },
     include: {
-      rfq: true,
-      rfqLot: true,
+      rfq: {
+        include: {
+          items: { include: { sizes: true } },
+          orderGroups: {
+            include: {
+              orders: {
+                include: {
+                  rfqLot: true,
+                  umkmOrg: { select: { id: true, name: true } },
+                  escrowAccount: { select: { balance: true } },
+                  qcRecords: {
+                    orderBy: { createdAt: "desc" },
+                    take: 1,
+                    select: { result: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      rfqLot: { include: { sizes: true } },
       umkmOrg: true,
       milestones: true,
       escrowAccount: true,
+      qcRecords: {
+        orderBy: { createdAt: "desc" },
+        include: { defects: true },
+      },
+      disputes: {
+        where: { status: { not: "RESOLVED" } },
+        orderBy: { createdAt: "desc" },
+      },
     },
   });
 }

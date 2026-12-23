@@ -105,6 +105,7 @@ export async function getPlatformConfig() {
         autoConfirmMaterialHours:
           DEFAULT_PLATFORM_CONFIG.autoConfirmMaterialHours,
         autoConfirmQcDays: DEFAULT_PLATFORM_CONFIG.autoConfirmQcDays,
+        umkmInactivityDays: DEFAULT_PLATFORM_CONFIG.umkmInactivityDays,
         umkmInactivityGraceHours:
           DEFAULT_PLATFORM_CONFIG.umkmInactivityGraceHours,
         disputeClaimWindowDays: DEFAULT_PLATFORM_CONFIG.disputeClaimWindowDays,
@@ -129,6 +130,7 @@ export async function updatePlatformConfig(params: PlatformParams) {
       fundingDeadlineHours: params.fundingDeadlineHours,
       autoConfirmMaterialHours: params.autoConfirmMaterialHours,
       autoConfirmQcDays: params.autoConfirmQcDays,
+      umkmInactivityDays: params.umkmInactivityDays,
       umkmInactivityGraceHours: params.umkmInactivityGraceHours,
       disputeClaimWindowDays: params.disputeClaimWindowDays,
       cancellationFeePercent: params.cancellationFeePercent,
@@ -142,6 +144,7 @@ export async function updatePlatformConfig(params: PlatformParams) {
       fundingDeadlineHours: params.fundingDeadlineHours,
       autoConfirmMaterialHours: params.autoConfirmMaterialHours,
       autoConfirmQcDays: params.autoConfirmQcDays,
+      umkmInactivityDays: params.umkmInactivityDays,
       umkmInactivityGraceHours: params.umkmInactivityGraceHours,
       disputeClaimWindowDays: params.disputeClaimWindowDays,
       cancellationFeePercent: params.cancellationFeePercent,

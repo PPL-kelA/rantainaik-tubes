@@ -18,28 +18,43 @@ async function buildReadinessInput(organizationId: string): Promise<{
   input: ReadinessInput;
   gaps: string[];
 }> {
-  const [org, documents, capabilities, machines, portfolio, certifications] =
-    await Promise.all([
-      db.organization.findUnique({
-        where: { id: organizationId },
-      }),
-      db.document.findMany({
-        where: { organizationId },
-      }),
-      db.capability.findMany({
-        where: { organizationId },
-      }),
-      db.machineAsset.findMany({
-        where: { organizationId },
-      }),
-      db.portfolioItem.findMany({
-        where: { organizationId },
-      }),
-      db.orgCertification.findMany({
-        where: { organizationId },
-        include: { certification: true },
-      }),
-    ]);
+  const [
+    org,
+    documents,
+    capabilities,
+    machines,
+    portfolio,
+    certifications,
+    performanceOrders,
+  ] = await Promise.all([
+    db.organization.findUnique({
+      where: { id: organizationId },
+    }),
+    db.document.findMany({
+      where: { organizationId },
+    }),
+    db.capability.findMany({
+      where: { organizationId },
+    }),
+    db.machineAsset.findMany({
+      where: { organizationId },
+    }),
+    db.portfolioItem.findMany({
+      where: { organizationId },
+    }),
+    db.orgCertification.findMany({
+      where: { organizationId },
+      include: { certification: true },
+    }),
+    db.order.findMany({
+      where: {
+        umkmOrgId: organizationId,
+        status: { in: ["COMPLETED", "FAILED"] },
+        onTimeDelivery: { not: null },
+      },
+      select: { onTimeDelivery: true, rejectRate: true },
+    }),
+  ]);
 
   if (!org) {
     throw new Error("Organisasi tidak ditemukan");
@@ -153,9 +168,26 @@ async function buildReadinessInput(organizationId: string): Promise<{
     canPatternOrTechPack,
   };
 
-  // D. Rekam Jejak (default no history for initial phase)
+  // D. Rekam Jejak uses completed order metrics and inactive-supplier failures.
   const rekamJejak = {
-    hasHistory: false, // Initial Phase: default 50%
+    hasHistory: performanceOrders.length > 0,
+    onTimeRatePercent:
+      performanceOrders.length === 0
+        ? undefined
+        : (performanceOrders.filter((order) => order.onTimeDelivery).length /
+            performanceOrders.length) *
+          100,
+    defectRatePercent:
+      performanceOrders.filter((order) => order.rejectRate !== null).length ===
+      0
+        ? undefined
+        : (performanceOrders.reduce(
+            (total, order) => total + (order.rejectRate ?? 0),
+            0
+          ) /
+            performanceOrders.filter((order) => order.rejectRate !== null)
+              .length) *
+          100,
   };
 
   // E. Administrasi

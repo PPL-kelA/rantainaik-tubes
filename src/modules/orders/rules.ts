@@ -62,3 +62,43 @@ export function milestoneEvidenceRequired(stage: string) {
     stage === "BAHAN_TIBA" || stage === "QC_INTERNAL" || stage === "SIAP_KIRIM"
   );
 }
+
+export type OrderGroupChildStatus =
+  | "AWAITING_FUNDING"
+  | "CONFIRMED"
+  | "MATERIAL_READY"
+  | "IN_PRODUCTION"
+  | "READY_TO_SHIP"
+  | "SHIPPED"
+  | "RECEIVED"
+  | "QC_PASSED"
+  | "QC_PASSED_WITH_NOTES"
+  | "QC_FAILED"
+  | "REWORK"
+  | "PARTIALLY_COMPLETED"
+  | "PARTIALLY_FAILED"
+  | "COMPLETED"
+  | "CANCELLED"
+  | "FAILED";
+
+export type OrderGroupStatus =
+  | OrderGroupChildStatus
+  | "PARTIALLY_COMPLETED"
+  | "PARTIALLY_FAILED";
+
+export function aggregateOrderGroupStatus(
+  statuses: OrderGroupChildStatus[]
+): OrderGroupStatus {
+  if (!statuses.length) throw new Error("Order induk tidak memiliki sub-order");
+
+  const completed = statuses.filter((status) => status === "COMPLETED").length;
+  const failed = statuses.filter(
+    (status) => status === "FAILED" || status === "CANCELLED"
+  ).length;
+
+  if (completed === statuses.length) return "COMPLETED";
+  if (failed === statuses.length) return "FAILED";
+  if (failed > 0) return "PARTIALLY_FAILED";
+  if (completed > 0) return "PARTIALLY_COMPLETED";
+  return statuses[0];
+}

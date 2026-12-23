@@ -2,6 +2,14 @@
 
 > File ini adalah **memori bersama** antar sesi dan antar akun. Agen membacanya di awal sesi dan memperbaruinya di akhir sesi (`/handoff`). Tulis ringkas dan konkret.
 
+## Update terbaru — Sprint 6 T15/T16 (2026-12-19)
+- **T15 QC/escrow/LOT:** QC per ukuran kini mensyaratkan pasangan ukuran accepted/rejected yang konsisten; bukti QC dibatasi ke JPG/PNG/WebP; metrik reject rate tersimpan; pembaruan Readiness dipicu setelah QC dan mengambil metrik order selesai/FAILED. Rilis dana tetap memakai ledger transaksional; QC, rework, auto-confirm, penerimaan parsial LOT dan refund sudah diimplementasikan.
+- **T16 pembatalan/inaktivitas/sengketa:** aksi admin menetapkan order UMKM tidak aktif ke FAILED dan merefund saldo tersisa; skor Readiness disegarkan sesudahnya. Snapshot metrik buyer (pembatalan yang tercatat, pendanaan kedaluwarsa, jumlah sengketa) diperbarui setelah pembatalan/putusan dan dicatat melalui audit. Keputusan sengketa juga memicu pembaruan Readiness UMKM.
+- **Admin ledger:** `/admin/ledger` kini membaca mutasi aktual dan saldo escrow dari database, memakai agregat seluruh ledger untuk rekonsiliasi (bukan angka contoh), serta membatasi tabel ke 500 mutasi terbaru.
+- **Validasi kode:** `pnpm run typecheck` lulus; full Vitest `--fileParallelism=false` lulus (159 tes / 30 file); ESLint file terkait exit 0 (ada satu warning lama `updatedOrder` tidak dipakai di `cancellation-repo.ts`); Prettier file terkait lulus.
+- **Prisma/database:** `prisma validate` lulus; migrasi `20261219160000_t15_qc_t16_disputes` add-only belum dijalankan. Atas konfirmasi bahwa migrasi `20261219105437_pbi162_163_orders_escrow` belum pernah diterapkan, SQL diperbaiki menjadi `TEXT NOT NULL` dan indeks yang hilang ditambahkan; nama indeks diverifikasi terhadap SQL hasil `prisma migrate diff` dari schema. Tidak ada koneksi DB produksi yang dipakai.
+- **Sisa:** migrasi T15/T16 masih perlu diterapkan pada lingkungan DB yang sesuai. Jangan jalankan `migrate`/`db push` ke Neon tanpa konfigurasi dan persetujuan operasional.
+
 **Terakhir diperbarui:** 2026-12-19, oleh: Copilot (implementasi PBI-162/PBI-163 dan bagian PBI-164 s.d. PBI-170)
 **Branch aktif:** feat/pbi-162-163-orders-escrow
 **Fase / sprint:** T8–T10 (PBI-137 s.d. PBI-139) — Skema, Rules, Unit Test, & UI Wizard Lot
