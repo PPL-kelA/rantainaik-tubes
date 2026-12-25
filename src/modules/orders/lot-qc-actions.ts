@@ -24,7 +24,10 @@ export async function cancelFailedLotAction(orderId: string) {
     const result = await cancelFailedLot({ orderId, ...actor });
     revalidatePath("/industri/order");
     revalidatePath(`/industri/order/${orderId}`);
-    return { success: true as const, refundAmount: result.refundAmount.toString() };
+    return {
+      success: true as const,
+      refundAmount: result.refundAmount.toString(),
+    };
   } catch (error) {
     return {
       success: false as const,
@@ -47,7 +50,10 @@ export async function acceptPartialLotAction(orderId: string) {
   } catch (error) {
     return {
       success: false as const,
-      error: error instanceof Error ? error.message : "Gagal menerima jumlah parsial.",
+      error:
+        error instanceof Error
+          ? error.message
+          : "Gagal menerima jumlah parsial.",
     };
   }
 }
@@ -65,11 +71,15 @@ export async function activateBackupLotAction(
     });
     revalidatePath("/industri/order");
     revalidatePath(`/industri/order/${orderId}`);
-    return { success: true as const, replacementOrderId: result.replacementOrderId };
+    return {
+      success: true as const,
+      replacementOrderId: result.replacementOrderId,
+    };
   } catch (error) {
     return {
       success: false as const,
-      error: error instanceof Error ? error.message : "Gagal mengaktifkan cadangan.",
+      error:
+        error instanceof Error ? error.message : "Gagal mengaktifkan cadangan.",
     };
   }
 }

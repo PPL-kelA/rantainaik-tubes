@@ -43,7 +43,9 @@ describe("job UMKM tidak aktif", () => {
         },
       },
     ]);
-    mocks.listInactiveOrdersAwaitingAdmin.mockResolvedValue([{ id: "order-2" }]);
+    mocks.listInactiveOrdersAwaitingAdmin.mockResolvedValue([
+      { id: "order-2" },
+    ]);
     mocks.send.mockResolvedValue({ success: true });
     mocks.recordInactivityReminder.mockResolvedValue(true);
   });

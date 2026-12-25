@@ -30,7 +30,10 @@ export async function openDispute(input: {
     "RELEASE",
     "COMPENSATION",
   ];
-  if (!allowedReasons.includes(input.reason) || !allowedDemands.includes(input.demand)) {
+  if (
+    !allowedReasons.includes(input.reason) ||
+    !allowedDemands.includes(input.demand)
+  ) {
     throw new Error("Alasan atau tuntutan sengketa tidak valid");
   }
   if (!input.reason.trim() || !input.demand.trim()) {

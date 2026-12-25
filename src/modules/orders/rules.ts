@@ -82,9 +82,7 @@ export type OrderGroupChildStatus =
   | "FAILED";
 
 export type OrderGroupStatus =
-  | OrderGroupChildStatus
-  | "PARTIALLY_COMPLETED"
-  | "PARTIALLY_FAILED";
+  OrderGroupChildStatus | "PARTIALLY_COMPLETED" | "PARTIALLY_FAILED";
 
 export function aggregateOrderGroupStatus(
   statuses: OrderGroupChildStatus[]

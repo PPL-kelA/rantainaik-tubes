@@ -37,11 +37,7 @@ export interface OrderEscrowItem {
     | "REFUNDED"
     | "EXPIRED";
   orderStatus:
-    | "AWAITING_FUNDING"
-    | "IN_PRODUCTION"
-    | "IN_QC"
-    | "COMPLETED"
-    | "DISPUTED";
+    "AWAITING_FUNDING" | "IN_PRODUCTION" | "IN_QC" | "COMPLETED" | "DISPUTED";
   milestones: {
     stage1Name: string;
     stage1Done: boolean;
@@ -68,9 +64,7 @@ type TabFilter =
   | "COMPLETED"
   | "DISPUTED";
 
-export function OrderEscrowClient({
-  orders,
-}: OrderEscrowClientProps) {
+export function OrderEscrowClient({ orders }: OrderEscrowClientProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState<TabFilter>("ALL");
 
@@ -108,7 +102,6 @@ export function OrderEscrowClient({
     COMPLETED: orders.filter((o) => o.orderStatus === "COMPLETED").length,
     DISPUTED: orders.filter((o) => o.orderStatus === "DISPUTED").length,
   };
-
 
   return (
     <div className="w-full space-y-0 divide-y divide-[#E5E7EB] border border-[#E5E7EB] bg-white">

@@ -13,9 +13,6 @@ export function shouldSendInactivityReminder(input: {
   );
 }
 
-export function isInactivityGraceExpired(
-  graceUntil: Date | null,
-  now: Date
-) {
+export function isInactivityGraceExpired(graceUntil: Date | null, now: Date) {
   return graceUntil !== null && graceUntil <= now;
 }

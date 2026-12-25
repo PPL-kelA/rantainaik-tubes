@@ -50,7 +50,10 @@ export async function runUmkmInactivityCheckJob(now = new Date()) {
         entityId: order.id,
         action: "UMKM_INACTIVITY_REMINDER_SENT",
         actorId: null,
-        details: { sentAt: sentAt.toISOString(), graceUntil: graceUntil.toISOString() },
+        details: {
+          sentAt: sentAt.toISOString(),
+          graceUntil: graceUntil.toISOString(),
+        },
       });
       remindedOrderIds.push(order.id);
     }
