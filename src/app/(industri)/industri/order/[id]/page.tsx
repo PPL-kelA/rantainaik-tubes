@@ -29,9 +29,7 @@ export default async function IndustriOrderDetailPage({
     loadPlatformConfig(),
   ]);
   if (!order) notFound();
-  const backupLots = order.rfqLot
-    ? await getBackupLots(order.rfqLot.id)
-    : [];
+  const backupLots = order.rfqLot ? await getBackupLots(order.rfqLot.id) : [];
 
   const lotSizes = order.rfqLot?.sizes.map((item) => item.size) ?? [];
   const rfqSizes = order.rfq.items.flatMap((item) =>

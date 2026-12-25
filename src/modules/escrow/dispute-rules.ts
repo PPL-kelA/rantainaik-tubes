@@ -1,8 +1,5 @@
 export type DisputeResolution =
-  | "RELEASE_FULL"
-  | "REFUND_FULL"
-  | "SPLIT"
-  | "REWORK_FIRST";
+  "RELEASE_FULL" | "REFUND_FULL" | "SPLIT" | "REWORK_FIRST";
 
 export function validateSplitAmounts(
   frozenAmount: bigint,

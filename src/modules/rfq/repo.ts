@@ -7,6 +7,17 @@ import {
   RfqAllocationMode,
 } from "@prisma/client";
 
+/**
+ * Opsi transaksi interaktif untuk pembuatan RFQ.
+ * Default Prisma (5 dtk) terlampaui saat koneksi DB pooled lambat
+ * (pola 5,2 dtk pernah menggagalkan penerbitan RFQ di produksi),
+ * sehingga timeout dinaikkan dan maxWait diberi ruang antrean.
+ */
+export const TRANSACTION_OPTIONS = {
+  timeout: 20_000,
+  maxWait: 10_000,
+} as const;
+
 export async function findRfqById(id: string) {
   return db.rfq.findUnique({
     where: { id },
@@ -337,7 +348,7 @@ export async function createRfqWithItems(data: {
         invitations: true,
       },
     });
-  });
+  }, TRANSACTION_OPTIONS);
 }
 
 export async function updateRfqStatus(

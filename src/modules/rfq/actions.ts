@@ -1,6 +1,7 @@
 "use server";
 
 import { auth } from "@/lib/auth";
+import { toUserMessage } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import * as service from "./service";
 import {
@@ -41,9 +42,11 @@ export async function createDraftRfqAction(rawInput: unknown) {
 
     return { success: true, rfqId: rfq.id, rfqNumber: rfq.rfqNumber };
   } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Gagal membuat draft RFQ";
-    return { success: false, error: message };
+    console.error("[rfq] gagal membuat draft RFQ:", err);
+    return {
+      success: false,
+      error: toUserMessage(err, "Gagal membuat draft RFQ"),
+    };
   }
 }
 
@@ -75,9 +78,11 @@ export async function publishRfqAction(rfqId: string) {
 
     return { success: true, rfqNumber: updated.rfqNumber };
   } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Gagal menerbitkan RFQ";
-    return { success: false, error: message };
+    console.error("[rfq] gagal menerbitkan RFQ:", err);
+    return {
+      success: false,
+      error: toUserMessage(err, "Gagal menerbitkan RFQ"),
+    };
   }
 }
 
@@ -109,9 +114,11 @@ export async function cancelRfqAction(rawInput: unknown) {
 
     return { success: true, rfqNumber: updated.rfqNumber };
   } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Gagal membatalkan RFQ";
-    return { success: false, error: message };
+    console.error("[rfq] gagal membatalkan RFQ:", err);
+    return {
+      success: false,
+      error: toUserMessage(err, "Gagal membatalkan RFQ"),
+    };
   }
 }
 
@@ -142,9 +149,11 @@ export async function askQuestionAction(rawInput: unknown) {
 
     return { success: true, questionId: question.id };
   } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Gagal mengajukan pertanyaan";
-    return { success: false, error: message };
+    console.error("[rfq] gagal mengajukan pertanyaan:", err);
+    return {
+      success: false,
+      error: toUserMessage(err, "Gagal mengajukan pertanyaan"),
+    };
   }
 }
 
@@ -175,9 +184,11 @@ export async function answerQuestionAction(rawInput: unknown) {
 
     return { success: true };
   } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Gagal menjawab pertanyaan";
-    return { success: false, error: message };
+    console.error("[rfq] gagal menjawab pertanyaan:", err);
+    return {
+      success: false,
+      error: toUserMessage(err, "Gagal menjawab pertanyaan"),
+    };
   }
 }
 
@@ -212,8 +223,10 @@ export async function createAddendumAction(rawInput: unknown) {
 
     return { success: true, addendumNumber: addendum.addendumNumber };
   } catch (err: unknown) {
-    const message =
-      err instanceof Error ? err.message : "Gagal menerbitkan addendum";
-    return { success: false, error: message };
+    console.error("[rfq] gagal menerbitkan addendum:", err);
+    return {
+      success: false,
+      error: toUserMessage(err, "Gagal menerbitkan addendum"),
+    };
   }
 }

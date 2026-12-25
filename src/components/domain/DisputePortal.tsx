@@ -88,12 +88,18 @@ export function DisputePortal({ orders, disputes }: DisputePortalProps) {
       </div>
 
       {message && (
-        <p role="status" className="bg-[#F0FDF4] px-6 py-3 text-sm text-[#15803D]">
+        <p
+          role="status"
+          className="bg-[#F0FDF4] px-6 py-3 text-sm text-[#15803D]"
+        >
           {message}
         </p>
       )}
       {error && (
-        <p role="alert" className="bg-[#FEF2F2] px-6 py-3 text-sm text-[#B91C1C]">
+        <p
+          role="alert"
+          className="bg-[#FEF2F2] px-6 py-3 text-sm text-[#B91C1C]"
+        >
           {error}
         </p>
       )}
@@ -101,7 +107,8 @@ export function DisputePortal({ orders, disputes }: DisputePortalProps) {
       <section className="p-6">
         <h2 className="text-sm font-semibold text-[#0E1422]">Buka sengketa</h2>
         <p className="mt-1 text-xs text-[#5B6475]">
-          Dana yang belum dirilis akan dibekukan. Pihak lawan memiliki waktu 3 x 24 jam untuk menanggapi.
+          Dana yang belum dirilis akan dibekukan. Pihak lawan memiliki waktu 3 x
+          24 jam untuk menanggapi.
         </p>
         {orders.length === 0 ? (
           <p className="mt-4 text-sm text-[#5B6475]">
@@ -163,7 +170,12 @@ export function DisputePortal({ orders, disputes }: DisputePortalProps) {
             </label>
             <label className="text-xs font-medium text-[#374151] md:col-span-2">
               Uraian kejadian
-              <textarea name="description" rows={3} maxLength={4000} className="mt-1 block w-full border border-[#D1D5DB] px-3 py-2 text-sm" />
+              <textarea
+                name="description"
+                rows={3}
+                maxLength={4000}
+                className="mt-1 block w-full border border-[#D1D5DB] px-3 py-2 text-sm"
+              />
             </label>
             <div className="md:col-span-2">
               <Button type="submit" size="sm">
@@ -200,7 +212,8 @@ export function DisputePortal({ orders, disputes }: DisputePortalProps) {
               </div>
               <p className="text-xs text-[#5B6475]">
                 Dana dibekukan Rp
-                {Number(dispute.frozenAmount).toLocaleString("id-ID")} · Tenggat tanggapan{" "}
+                {Number(dispute.frozenAmount).toLocaleString("id-ID")} · Tenggat
+                tanggapan{" "}
                 {new Date(dispute.responseDeadlineAt).toLocaleString("id-ID")}
               </p>
               <ol className="space-y-2 border-l border-[#D1D5DB] pl-4">
@@ -222,7 +235,10 @@ export function DisputePortal({ orders, disputes }: DisputePortalProps) {
                 ))}
               </ol>
               {dispute.status !== "RESOLVED" && (
-                <form action={submitEvidence} className="grid gap-3 md:grid-cols-2">
+                <form
+                  action={submitEvidence}
+                  className="grid gap-3 md:grid-cols-2"
+                >
                   <input type="hidden" name="disputeId" value={dispute.id} />
                   <textarea
                     name="text"

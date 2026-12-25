@@ -1,9 +1,5 @@
 import { audit } from "@/modules/audit/service";
-import {
-  calculateRejectRate,
-  validateQcInput,
-  type QcInput,
-} from "./qc-rules";
+import { calculateRejectRate, validateQcInput, type QcInput } from "./qc-rules";
 import * as repo from "./qc-repo";
 
 export async function saveQualityControl(input: {
@@ -13,7 +9,8 @@ export async function saveQualityControl(input: {
   qc: QcInput;
 }) {
   const validation = validateQcInput(input.qc);
-  if (!validation.isValid) throw new Error(validation.error ?? "Data QC tidak valid");
+  if (!validation.isValid)
+    throw new Error(validation.error ?? "Data QC tidak valid");
 
   const saved = await repo.saveQcRecordInDb({
     ...input,
