@@ -392,6 +392,21 @@ export async function findRfqByQuestionId(questionId: string) {
   });
 }
 
+export async function findUmkmOrgById(orgId: string) {
+  return db.organization.findFirst({
+    where: { id: orgId, type: "UMKM" },
+    select: { id: true, name: true, verificationStatus: true },
+  });
+}
+
+export async function createInvitation(rfqId: string, umkmOrgId: string) {
+  return db.rfqInvitation.upsert({
+    where: { rfqId_umkmOrgId: { rfqId, umkmOrgId } },
+    update: {},
+    create: { rfqId, umkmOrgId },
+  });
+}
+
 export async function answerQuestion(questionId: string, answer: string) {
   return db.rfqQuestion.update({
     where: { id: questionId },

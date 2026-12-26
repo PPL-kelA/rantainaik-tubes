@@ -73,7 +73,7 @@ export default async function IndustriMitraScoutingPage() {
   const scoutingItems: UmkmScoutingItem[] = umkmOrgs.map(
     (org: UmkmOrgRecord) => {
       const latestSnapshot = org.readinessSnapshots[0];
-      const score = latestSnapshot?.totalScore || 75;
+      const score = latestSnapshot?.totalScore ?? 0;
       let tier: "TIER_A" | "TIER_B" | "TIER_C" | "TIER_D" = "TIER_B";
       let tierLabel = "Tier B (Kesiapan Menengah)";
 
@@ -109,13 +109,13 @@ export default async function IndustriMitraScoutingPage() {
 
       const maxCapacity = org.capabilities.reduce(
         (max: number, c: UmkmCapability) => Math.max(max, c.monthlyCapacity),
-        2500
+        0
       );
 
       const minMoq = org.capabilities.reduce(
         (min: number, c: UmkmCapability) =>
           min === 0 ? c.minOrderQty : Math.min(min, c.minOrderQty),
-        50
+        0
       );
 
       return {
@@ -123,29 +123,17 @@ export default async function IndustriMitraScoutingPage() {
         name: org.name,
         city: org.city,
         province: org.province,
-        description:
-          org.description ||
-          "Konveksi jahit berpengalaman memproduksi pakaian formal, seragam perusahaan, dan merchandise berbahan katun berkualitas.",
-        yearEstablished: org.yearEstablished || 2018,
-        operatorCount: org.operatorCount || 15,
+        description: org.description || "-",
+        yearEstablished: org.yearEstablished ?? 0,
+        operatorCount: org.operatorCount ?? 0,
         readinessScore: score,
         readinessTier: tier,
         readinessTierLabel: tierLabel,
         isVerified: org.verificationStatus === "VERIFIED",
-        categories:
-          categories.length > 0
-            ? categories
-            : ["Kemeja & Seragam Kerja", "Kaos & Polo Shirt"],
-        machines:
-          machines.length > 0
-            ? machines
-            : [
-                "Jahit Jarum 1 (8 unit)",
-                "Obras 4 Benang (3 unit)",
-                "Overdeck (2 unit)",
-              ],
-        monthlyCapacityPcs: maxCapacity > 0 ? maxCapacity : 3000,
-        minMoqPcs: minMoq > 0 ? minMoq : 50,
+        categories,
+        machines,
+        monthlyCapacityPcs: maxCapacity,
+        minMoqPcs: minMoq,
       };
     }
   );

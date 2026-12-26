@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -20,6 +21,10 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { Button, StatusBadge } from "@/components/ui";
+import {
+  answerQuestionAction,
+  createAddendumAction,
+} from "@/modules/rfq/actions";
 
 export interface SerializedRfqItemSize {
   id: string;
@@ -113,9 +118,14 @@ export interface SerializedRfq {
 interface IndustriRfqDetailClientProps {
   rfq: SerializedRfq;
   companyName: string;
+  quotations: SerializedQuotationSummary[];
 }
 
-export function IndustriRfqDetailClient({ rfq }: IndustriRfqDetailClientProps) {
+export function IndustriRfqDetailClient({
+  rfq,
+  quotations,
+}: IndustriRfqDetailClientProps) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<
     "spesifikasi" | "tanya-jawab" | "addendum" | "penawaran"
   >("spesifikasi");
@@ -124,62 +134,44 @@ export function IndustriRfqDetailClient({ rfq }: IndustriRfqDetailClientProps) {
   const [showAddendumModal, setShowAddendumModal] = useState(false);
   const [addendumSummary, setAddendumSummary] = useState("");
   const [addendumSuccess, setAddendumSuccess] = useState(false);
+  const [publishingAddendum, setPublishingAddendum] = useState(false);
+  const [addendumError, setAddendumError] = useState<string | null>(null);
 
   // State untuk Jawaban Tanya Jawab
   const [answeringQuestionId, setAnsweringQuestionId] = useState<string | null>(
     null
   );
   const [answerText, setAnswerText] = useState("");
-  const [questions, setQuestions] = useState(rfq.questions);
-
-  // Mock baseline penawaran masuk untuk tender ini
-  const quotations: SerializedQuotationSummary[] = [
-    {
-      id: "QUO-001",
-      umkmName: "CV Karya Mandiri Konveksi",
-      umkmCity: "Bandung, Jawa Barat",
-      readinessTier: "Tier A (Kesiapan Korporat)",
-      readinessScore: 84,
-      unitPrice: 168750,
-      totalPrice: 33750000,
-      leadTimeDays: 28,
-      offeredQuantity: 200,
-      submittedAt: "2026-11-01T08:30:00.000Z",
-      status: "SUBMITTED",
-    },
-    {
-      id: "QUO-002",
-      umkmName: "PT Sinar Tekstil Jaya",
-      umkmCity: "Surakarta, Jawa Tengah",
-      readinessTier: "Tier B (Kesiapan Menengah)",
-      readinessScore: 72,
-      unitPrice: 175000,
-      totalPrice: 35000000,
-      leadTimeDays: 25,
-      offeredQuantity: 200,
-      submittedAt: "2026-11-02T10:15:00.000Z",
-      status: "REVISION_REQUESTED",
-    },
-  ];
+  const [submittingAnswer, setSubmittingAnswer] = useState(false);
+  const [answerError, setAnswerError] = useState<string | null>(null);
+  const questions = rfq.questions;
 
   const totalQuantity = rfq.items.reduce(
     (sum, item) => sum + item.totalQuantity,
     0
   );
 
-  const handlePublishAddendum = (e: React.FormEvent) => {
+  const handlePublishAddendum = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addendumSummary.trim()) return;
+    if (!addendumSummary.trim() || publishingAddendum) return;
 
-    // Simulasikan penambahan addendum
-    rfq.addendums.unshift({
-      id: `add-${Date.now()}`,
-      addendumNumber: rfq.addendums.length + 1,
-      summary: addendumSummary,
-      createdAt: new Date().toISOString(),
+    setPublishingAddendum(true);
+    setAddendumError(null);
+
+    const res = await createAddendumAction({
+      rfqId: rfq.id,
+      summary: addendumSummary.trim(),
     });
 
+    setPublishingAddendum(false);
+
+    if (!res.success) {
+      setAddendumError(res.error || "Gagal menerbitkan addendum");
+      return;
+    }
+
     setAddendumSuccess(true);
+    router.refresh();
     setTimeout(() => {
       setAddendumSuccess(false);
       setShowAddendumModal(false);
@@ -188,15 +180,27 @@ export function IndustriRfqDetailClient({ rfq }: IndustriRfqDetailClientProps) {
     }, 1200);
   };
 
-  const handleAnswerQuestion = (questionId: string) => {
-    if (!answerText.trim()) return;
-    setQuestions((prev) =>
-      prev.map((q) =>
-        q.id === questionId ? { ...q, answer: answerText.trim() } : q
-      )
-    );
+  const handleAnswerQuestion = async (questionId: string) => {
+    if (!answerText.trim() || submittingAnswer) return;
+
+    setSubmittingAnswer(true);
+    setAnswerError(null);
+
+    const res = await answerQuestionAction({
+      questionId,
+      answer: answerText.trim(),
+    });
+
+    setSubmittingAnswer(false);
+
+    if (!res.success) {
+      setAnswerError(res.error || "Gagal mengirim jawaban");
+      return;
+    }
+
     setAnsweringQuestionId(null);
     setAnswerText("");
+    router.refresh();
   };
 
   return (
@@ -617,96 +621,102 @@ export function IndustriRfqDetailClient({ rfq }: IndustriRfqDetailClientProps) {
           </div>
 
           <div className="border border-[#E5E7EB] rounded-[4px] overflow-hidden divide-y divide-[#E5E7EB]">
-            {quotations.map((quo) => (
-              <div
-                key={quo.id}
-                className="px-6 py-5 bg-white transition-colors hover:bg-[#FAFBFC] space-y-3"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-semibold text-[#2862E0] bg-[#EFF4FE] px-2 py-0.5 rounded-[2px]">
-                      {quo.id}
-                    </span>
-                    <span className="font-medium text-sm text-[#0E1422]">
-                      {quo.umkmName}
-                    </span>
-                    <span className="text-xs text-[#8B93A1]">·</span>
-                    <span className="text-xs text-[#5B6475]">
-                      {quo.umkmCity}
-                    </span>
-                  </div>
-                  <StatusBadge status={quo.status} />
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-[#FAFBFC] p-3 border border-[#E5E7EB] rounded-[4px]">
-                  <div>
-                    <span className="text-[#8B93A1] text-[10px] uppercase font-mono block">
-                      Readiness Tier
-                    </span>
-                    <span className="font-medium text-[#0E1422]">
-                      {quo.readinessTier} (Skor: {quo.readinessScore})
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[#8B93A1] text-[10px] uppercase font-mono block">
-                      Harga Penawaran
-                    </span>
-                    <span className="font-mono font-semibold text-[#0E1422]">
-                      Rp{quo.totalPrice.toLocaleString("id-ID")}
-                    </span>
-                    <span className="text-[10px] text-[#5B6475] block">
-                      (Rp{quo.unitPrice.toLocaleString("id-ID")}/pcs)
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[#8B93A1] text-[10px] uppercase font-mono block">
-                      Lead Time
-                    </span>
-                    <span className="font-medium text-[#0E1422]">
-                      {quo.leadTimeDays} Hari Kerja
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-[#8B93A1] text-[10px] uppercase font-mono block">
-                      Kuantitas Komitmen
-                    </span>
-                    <span className="font-mono font-semibold text-[#0E1422]">
-                      {quo.offeredQuantity} Pcs (Penuh)
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
-                  <span className="text-[#5B6475]">
-                    Diajukan:{" "}
-                    {new Date(quo.submittedAt).toLocaleDateString("id-ID", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                  </span>
-
-                  <div className="flex items-center gap-2">
-                    <Button variant="secondary" size="sm" asChild>
-                      <Link
-                        href={`/industri/penawaran?id=${quo.id}`}
-                        className="text-xs rounded-[4px]"
-                      >
-                        Evaluasi & Negosiasi (BR-03)
-                      </Link>
-                    </Button>
-                    <Button variant="default" size="sm" asChild>
-                      <Link
-                        href={`/industri/order?awardRfq=${rfq.id}&quotationId=${quo.id}`}
-                        className="text-xs font-semibold rounded-[4px]"
-                      >
-                        Pilih Pemenang Tender
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
+            {quotations.length === 0 ? (
+              <div className="px-6 py-12 text-center text-xs text-[#5B6475]">
+                Belum ada penawaran masuk untuk RFQ ini.
               </div>
-            ))}
+            ) : (
+              quotations.map((quo) => (
+                <div
+                  key={quo.id}
+                  className="px-6 py-5 bg-white transition-colors hover:bg-[#FAFBFC] space-y-3"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-[#2862E0] bg-[#EFF4FE] px-2 py-0.5 rounded-[2px]">
+                        {quo.id}
+                      </span>
+                      <span className="font-medium text-sm text-[#0E1422]">
+                        {quo.umkmName}
+                      </span>
+                      <span className="text-xs text-[#8B93A1]">·</span>
+                      <span className="text-xs text-[#5B6475]">
+                        {quo.umkmCity}
+                      </span>
+                    </div>
+                    <StatusBadge status={quo.status} />
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs bg-[#FAFBFC] p-3 border border-[#E5E7EB] rounded-[4px]">
+                    <div>
+                      <span className="text-[#8B93A1] text-[10px] uppercase font-mono block">
+                        Readiness Tier
+                      </span>
+                      <span className="font-medium text-[#0E1422]">
+                        {quo.readinessTier} (Skor: {quo.readinessScore})
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#8B93A1] text-[10px] uppercase font-mono block">
+                        Harga Penawaran
+                      </span>
+                      <span className="font-mono font-semibold text-[#0E1422]">
+                        Rp{quo.totalPrice.toLocaleString("id-ID")}
+                      </span>
+                      <span className="text-[10px] text-[#5B6475] block">
+                        (Rp{quo.unitPrice.toLocaleString("id-ID")}/pcs)
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#8B93A1] text-[10px] uppercase font-mono block">
+                        Lead Time
+                      </span>
+                      <span className="font-medium text-[#0E1422]">
+                        {quo.leadTimeDays} Hari Kerja
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#8B93A1] text-[10px] uppercase font-mono block">
+                        Kuantitas Komitmen
+                      </span>
+                      <span className="font-mono font-semibold text-[#0E1422]">
+                        {quo.offeredQuantity} Pcs (Penuh)
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
+                    <span className="text-[#5B6475]">
+                      Diajukan:{" "}
+                      {new Date(quo.submittedAt).toLocaleDateString("id-ID", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                      })}
+                    </span>
+
+                    <div className="flex items-center gap-2">
+                      <Button variant="secondary" size="sm" asChild>
+                        <Link
+                          href={`/industri/penawaran?id=${quo.id}`}
+                          className="text-xs rounded-[4px]"
+                        >
+                          Evaluasi & Negosiasi (BR-03)
+                        </Link>
+                      </Button>
+                      <Button variant="default" size="sm" asChild>
+                        <Link
+                          href={`/industri/order?awardRfq=${rfq.id}&quotationId=${quo.id}`}
+                          className="text-xs font-semibold rounded-[4px]"
+                        >
+                          Pilih Pemenang Tender
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         </div>
       )}
@@ -766,14 +776,22 @@ export function IndustriRfqDetailClient({ rfq }: IndustriRfqDetailClientProps) {
                           placeholder="Tuliskan jawaban klarifikasi resmi untuk UMKM penawar..."
                           className="w-full rounded-[4px] border border-[#8B93A1] p-3 text-xs text-[#0E1422] focus:border-[#2862E0] focus:ring-1 focus:ring-[#2862E0] outline-none"
                         />
+                        {answerError && (
+                          <p className="text-xs font-semibold text-[#DC2626]">
+                            {answerError}
+                          </p>
+                        )}
                         <div className="flex items-center gap-2">
                           <Button
                             variant="default"
                             size="sm"
+                            disabled={submittingAnswer}
                             onClick={() => handleAnswerQuestion(q.id)}
                             className="text-xs font-semibold rounded-[4px]"
                           >
-                            Kirim Jawaban Publik
+                            {submittingAnswer
+                              ? "Mengirim..."
+                              : "Kirim Jawaban Publik"}
                           </Button>
                           <Button
                             variant="ghost"
@@ -912,6 +930,11 @@ export function IndustriRfqDetailClient({ rfq }: IndustriRfqDetailClientProps) {
                 </div>
 
                 <div className="p-3 bg-[#FFFBEB] text-[#B45309] text-[11px] leading-relaxed rounded-[4px] border border-[#FEF3C7]">
+                  {addendumError && (
+                    <p className="mb-2 font-semibold text-[#DC2626]">
+                      {addendumError}
+                    </p>
+                  )}
                   <strong>Perhatian:</strong> Sesuai aturan bisnis, addendum
                   yang diterbitkan akan dicatat di log audit publik dan seluruh
                   UMKM yang telah mengajukan tawaran berhak memperbarui
@@ -932,9 +955,12 @@ export function IndustriRfqDetailClient({ rfq }: IndustriRfqDetailClientProps) {
                     type="submit"
                     variant="default"
                     size="sm"
+                    disabled={publishingAddendum}
                     className="text-xs font-semibold rounded-[4px]"
                   >
-                    Terbitkan Addendum Sekarang
+                    {publishingAddendum
+                      ? "Menerbitkan..."
+                      : "Terbitkan Addendum Sekarang"}
                   </Button>
                 </div>
               </form>

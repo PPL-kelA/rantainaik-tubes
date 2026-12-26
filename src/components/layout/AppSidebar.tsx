@@ -208,7 +208,7 @@ export function AppSidebar({ onCloseMobile, className }: AppSidebarProps) {
       <div className="border-t border-[#E5E7EB] p-3 text-xs text-[#5B6475]">
         <div className="space-y-1">
           <Link
-            href="/panduan"
+            href="/#bantuan"
             onClick={onCloseMobile}
             className="flex items-center gap-2 rounded-[4px] px-2 py-1 text-xs text-[#5B6475] hover:bg-[#FAFBFC] hover:text-[#0E1422] transition-colors"
           >

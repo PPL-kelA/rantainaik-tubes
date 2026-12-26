@@ -126,6 +126,11 @@ export const createQuestionSchema = z.object({
   question: z.string().min(5, "Pertanyaan minimal 5 karakter"),
 });
 
+export const inviteUmkmSchema = z.object({
+  rfqId: z.string().min(1, "ID RFQ wajib diisi"),
+  umkmOrgId: z.string().min(1, "Organisasi UMKM wajib dipilih"),
+});
+
 export const answerQuestionSchema = z.object({
   questionId: z.string().min(1, "ID Pertanyaan wajib diisi"),
   answer: z.string().min(3, "Jawaban minimal 3 karakter"),

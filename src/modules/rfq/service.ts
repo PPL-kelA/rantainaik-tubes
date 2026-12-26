@@ -13,6 +13,7 @@ import { z } from "zod";
 import {
   createOrUpdateRfqSchema,
   createQuestionSchema,
+  inviteUmkmSchema,
   answerQuestionSchema,
   createAddendumSchema,
   cancelRfqSchema,
@@ -256,6 +257,51 @@ export async function askQuestion(
   });
 
   return question;
+}
+
+export async function inviteUmkm(
+  data: z.infer<typeof inviteUmkmSchema>,
+  industryOrgId: string,
+  actorId?: string | null
+) {
+  const rfq = await repo.findRfqById(data.rfqId);
+  if (!rfq) {
+    throw new Error("RFQ tidak ditemukan");
+  }
+
+  if (rfq.industryOrgId !== industryOrgId) {
+    throw new Error("Anda tidak berhak mengundang UMKM ke RFQ ini");
+  }
+
+  if (rfq.status !== "OPEN") {
+    throw new Error("Undangan hanya dapat dikirim untuk RFQ berstatus OPEN");
+  }
+
+  const umkm = await repo.findUmkmOrgById(data.umkmOrgId);
+  if (!umkm) {
+    throw new Error("Organisasi UMKM tidak ditemukan");
+  }
+
+  if (umkm.verificationStatus !== "VERIFIED") {
+    throw new Error("Hanya UMKM terverifikasi yang dapat diundang");
+  }
+
+  const invitation = await repo.createInvitation(data.rfqId, data.umkmOrgId);
+
+  await audit({
+    entity: "RFQ_INVITATION",
+    entityId: invitation.id,
+    action: "INVITE_UMKM",
+    actorId: actorId || null,
+    details: {
+      rfqId: rfq.id,
+      rfqNumber: rfq.rfqNumber,
+      umkmOrgId: umkm.id,
+      umkmName: umkm.name,
+    },
+  });
+
+  return invitation;
 }
 
 export async function answerQuestion(

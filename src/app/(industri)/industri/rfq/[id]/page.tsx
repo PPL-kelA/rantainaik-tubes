@@ -2,9 +2,11 @@ import { auth } from "@/lib/auth";
 import { redirect, notFound } from "next/navigation";
 import { findRfqById, findRfqByNumber } from "@/modules/rfq/repo";
 import { canViewIndustryRfq } from "@/modules/rfq/ownership";
+import { listIndustryEvaluationQuotations } from "@/modules/quotations/evaluation-repo";
 import {
   IndustriRfqDetailClient,
   SerializedRfq,
+  SerializedQuotationSummary,
 } from "./IndustriRfqDetailClient";
 
 export const dynamic = "force-dynamic";
@@ -115,10 +117,45 @@ export default async function IndustriRfqDetailPage({
     })),
   };
 
+  const orgId = session.user.organizationId || "";
+  const evaluationRows = orgId
+    ? await listIndustryEvaluationQuotations(orgId)
+    : [];
+  const quotations: SerializedQuotationSummary[] = evaluationRows
+    .filter((row) => row.rfqId === rfq.id)
+    .map((row) => {
+      const latestReadiness = row.umkmOrg.readinessSnapshots[0];
+      const quantity = row.items.reduce((sum, item) => sum + item.quantity, 0);
+      const status =
+        row.status === "SUBMITTED"
+          ? "SUBMITTED"
+          : row.status === "ACCEPTED"
+            ? "ACCEPTED"
+            : row.status === "REJECTED" ||
+                row.status === "WITHDRAWN" ||
+                row.status === "EXPIRED"
+              ? "REJECTED"
+              : "REVISION_REQUESTED";
+      return {
+        id: row.id,
+        umkmName: row.umkmOrg.name,
+        umkmCity: `${row.umkmOrg.city}, ${row.umkmOrg.province}`,
+        readinessTier: latestReadiness?.tier ?? "Belum memiliki snapshot",
+        readinessScore: latestReadiness?.totalScore ?? 50,
+        unitPrice: Number(row.items[0]?.unitPrice ?? 0),
+        totalPrice: Number(row.totalAmount),
+        leadTimeDays: row.leadTimeDays,
+        offeredQuantity: quantity,
+        submittedAt: row.createdAt.toISOString(),
+        status,
+      };
+    });
+
   return (
     <IndustriRfqDetailClient
       rfq={serializedRfq}
       companyName={session.user.organizationName || "Perusahaan Industri"}
+      quotations={quotations}
     />
   );
 }
