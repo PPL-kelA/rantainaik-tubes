@@ -26,7 +26,9 @@ export default async function UmkmDisputePage() {
   return (
     <DisputePortal
       orders={orders
-        .filter((order) => order.status !== "CANCELLED" && order.status !== "FAILED")
+        .filter(
+          (order) => order.status !== "CANCELLED" && order.status !== "FAILED"
+        )
         .map((order) => ({
           id: order.id,
           orderNumber: order.orderNumber,

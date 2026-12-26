@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
-import {
-  commissionOnGrossAmount,
-  validateSplitAmounts,
-} from "./dispute-rules";
+import { commissionOnGrossAmount, validateSplitAmounts } from "./dispute-rules";
 
 describe("aturan resolusi sengketa", () => {
   it("menerima pembagian jika rilis dan refund tepat sama dengan dana beku", () => {
     expect(
-      validateSplitAmounts(BigInt(23_625_000), BigInt(15_000_000), BigInt(8_625_000))
+      validateSplitAmounts(
+        BigInt(23_625_000),
+        BigInt(15_000_000),
+        BigInt(8_625_000)
+      )
     ).toEqual({ isValid: true, error: null });
   });
 
@@ -21,6 +22,8 @@ describe("aturan resolusi sengketa", () => {
   });
 
   it("menghitung komisi sebagai proporsi gross rilis", () => {
-    expect(commissionOnGrossAmount(BigInt(15_000_000), 5)).toBe(BigInt(750_000));
+    expect(commissionOnGrossAmount(BigInt(15_000_000), 5)).toBe(
+      BigInt(750_000)
+    );
   });
 });

@@ -58,9 +58,7 @@ export function calculateCancellationSettlement(
     case "BUYER_BEFORE_MATERIAL":
       administrationFee = Math.min(
         input.escrowBalance,
-        Math.floor(
-          (input.orderAmount * input.cancellationFeePercent) / 100
-        )
+        Math.floor((input.orderAmount * input.cancellationFeePercent) / 100)
       );
       break;
     case "BUYER_AFTER_MATERIAL":

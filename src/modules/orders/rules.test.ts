@@ -48,11 +48,7 @@ describe("PBI-164/166 aturan order dan milestone", () => {
       ])
     ).toBe("PARTIALLY_FAILED");
     expect(
-      aggregateOrderGroupStatus([
-        "COMPLETED",
-        "IN_PRODUCTION",
-        "COMPLETED",
-      ])
+      aggregateOrderGroupStatus(["COMPLETED", "IN_PRODUCTION", "COMPLETED"])
     ).toBe("PARTIALLY_COMPLETED");
     expect(() => aggregateOrderGroupStatus([])).toThrow(
       "Order induk tidak memiliki sub-order"

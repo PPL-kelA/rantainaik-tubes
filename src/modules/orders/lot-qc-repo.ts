@@ -54,7 +54,8 @@ async function refundBalance(
     where: { id: escrowAccount.id, balance: escrowAccount.balance },
     data: { balance: BigInt(0) },
   });
-  if (updated.count !== 1) throw new Error("Saldo escrow berubah saat lot diproses");
+  if (updated.count !== 1)
+    throw new Error("Saldo escrow berubah saat lot diproses");
   await tx.escrowLedgerEntry.create({
     data: {
       escrowAccountId: escrowAccount.id,
@@ -137,7 +138,8 @@ export async function cancelFailedLotInDb(input: {
             : order.escrowStatus,
       },
     });
-    if (updated.count !== 1) throw new Error("Status lot berubah saat pembatalan");
+    if (updated.count !== 1)
+      throw new Error("Status lot berubah saat pembatalan");
     await updateGroupStatus(tx, order.orderGroupId);
     await tx.auditLog.create({
       data: {
@@ -173,10 +175,18 @@ export async function acceptPartialLotInDb(input: {
     if (!qc) throw new Error("Catatan QC lot tidak ditemukan");
     const acceptedBySize = readCountMap(qc.acceptedBySize);
     const rejectedBySize = readCountMap(qc.rejectedBySize);
-    const accepted = Object.values(acceptedBySize).reduce((sum, qty) => sum + qty, 0);
-    const rejected = Object.values(rejectedBySize).reduce((sum, qty) => sum + qty, 0);
+    const accepted = Object.values(acceptedBySize).reduce(
+      (sum, qty) => sum + qty,
+      0
+    );
+    const rejected = Object.values(rejectedBySize).reduce(
+      (sum, qty) => sum + qty,
+      0
+    );
     if (accepted === 0) {
-      throw new Error("Tidak ada jumlah diterima; batalkan lot atau ajukan sengketa");
+      throw new Error(
+        "Tidak ada jumlah diterima; batalkan lot atau ajukan sengketa"
+      );
     }
     const settlement = calculatePartialAcceptance(
       account.balance,
@@ -189,9 +199,7 @@ export async function acceptPartialLotInDb(input: {
     );
     const payout = settlement.releaseGrossAmount - commission;
     const escrowStatus =
-      settlement.refundAmount > BigInt(0)
-        ? "PARTIALLY_REFUNDED"
-        : "RELEASED";
+      settlement.refundAmount > BigInt(0) ? "PARTIALLY_REFUNDED" : "RELEASED";
     const claimed = await tx.order.updateMany({
       where: {
         id: order.id,
@@ -283,7 +291,8 @@ export async function activateBackupLotInDb(input: {
     );
     const account = order.escrowAccount;
     const lot = order.rfqLot;
-    if (!account || !lot) throw new Error("Data escrow atau lot tidak ditemukan");
+    if (!account || !lot)
+      throw new Error("Data escrow atau lot tidak ditemukan");
     const backup = await tx.quotationLot.findFirst({
       where: {
         id: input.backupQuotationLotId,
@@ -291,10 +300,13 @@ export async function activateBackupLotInDb(input: {
         status: "BACKUP",
       },
       include: {
-        quotation: { include: { umkmOrg: { select: { id: true, name: true } } } },
+        quotation: {
+          include: { umkmOrg: { select: { id: true, name: true } } },
+        },
       },
     });
-    if (!backup) throw new Error("Penawaran cadangan untuk lot ini tidak ditemukan");
+    if (!backup)
+      throw new Error("Penawaran cadangan untuk lot ini tidak ditemukan");
     const lotDetails = await tx.rfqLot.findUnique({ where: { id: lot.id } });
     if (!lotDetails) throw new Error("Data lot tidak ditemukan");
 
@@ -397,12 +409,11 @@ export async function listBackupQuotationLots(rfqLotId: string) {
     where: { id: rfqLotId },
     select: { qtyTotal: true },
   });
-  if (!lot && backups.length) throw new Error("Data lot cadangan tidak ditemukan");
+  if (!lot && backups.length)
+    throw new Error("Data lot cadangan tidak ditemukan");
   return backups.map((backup) => ({
     id: backup.id,
     supplierName: backup.quotation.umkmOrg.name,
-    totalAmount: (
-      backup.unitPrice * BigInt(lot?.qtyTotal ?? 0)
-    ).toString(),
+    totalAmount: (backup.unitPrice * BigInt(lot?.qtyTotal ?? 0)).toString(),
   }));
 }
