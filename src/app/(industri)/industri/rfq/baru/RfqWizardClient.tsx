@@ -20,7 +20,6 @@ import {
   AlertCircle,
   Plus,
   Trash2,
-  Sparkles,
 } from "lucide-react";
 import { createDraftRfqAction, publishRfqAction } from "@/modules/rfq/actions";
 import { RfqCategoryType } from "@/modules/rfq/rules";
@@ -1551,15 +1550,14 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
               </div>
 
               <div className="p-4 rounded-lg bg-[#FFFBEB] border border-[#FDE68A] text-xs text-[#92400E] flex items-start gap-2.5">
-                <Sparkles className="h-4 w-4 mt-0.5 shrink-0 text-[#B45309]" />
                 <div>
                   <span className="font-bold block">
-                    Estimasi Kandidat yang Cocok:
+                    Estimasi Kandidat yang Cocok
                   </span>
                   <span className="text-[11px]">
-                    Sistem mendeteksi sekitar{" "}
-                    <strong>12 UMKM terverifikasi</strong> di Jawa Barat &
-                    sekitarnya yang memenuhi spesifikasi dan kapasitas RFQ ini.
+                    Estimasi kandidat belum tersedia pada langkah ini. Kandidat
+                    UMKM akan dihitung dari data kapabilitas dan kesiapan UMKM
+                    yang tersimpan.
                   </span>
                 </div>
               </div>

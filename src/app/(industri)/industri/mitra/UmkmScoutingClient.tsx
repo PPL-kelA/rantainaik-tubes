@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { MapPin, Users, RotateCcw, Send, Check, Package } from "lucide-react";
 import { Button, PageHeader, SearchBar, StatusBadge } from "@/components/ui";
+import { inviteUmkmAction } from "@/modules/rfq/actions";
 
 export interface UmkmScoutingItem {
   id: string;
@@ -47,6 +48,8 @@ export function UmkmScoutingClient({
     availableRfqs[0]?.id || ""
   );
   const [inviteSuccess, setInviteSuccess] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
 
   // Filter Logic
   const filteredUmkm = umkmList.filter((umkm) => {
@@ -110,9 +113,24 @@ export function UmkmScoutingClient({
     setHasSpecialMachine(false);
   };
 
-  const handleSendInvitation = (e: React.FormEvent) => {
+  const handleSendInvitation = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!invitingUmkm || !selectedRfqId) return;
+    if (!invitingUmkm || !selectedRfqId || inviting) return;
+
+    setInviting(true);
+    setInviteError(null);
+
+    const res = await inviteUmkmAction({
+      rfqId: selectedRfqId,
+      umkmOrgId: invitingUmkm.id,
+    });
+
+    setInviting(false);
+
+    if (!res.success) {
+      setInviteError(res.error || "Gagal mengirim undangan");
+      return;
+    }
 
     setInviteSuccess(true);
     setTimeout(() => {
@@ -379,7 +397,11 @@ export function UmkmScoutingClient({
                   <Button
                     variant="default"
                     size="sm"
-                    onClick={() => setInvitingUmkm(umkm)}
+                    onClick={() => {
+                      setInvitingUmkm(umkm);
+                      setInviteError(null);
+                      setInviteSuccess(false);
+                    }}
                     className="text-xs font-semibold rounded-[4px]"
                   >
                     <Send className="h-3.5 w-3.5 mr-1" />
@@ -457,6 +479,11 @@ export function UmkmScoutingClient({
                 </div>
 
                 <div className="p-3 bg-[#EFF4FE] text-[#1E40AF] text-[11px] leading-relaxed rounded-[4px]">
+                  {inviteError && (
+                    <p className="mb-2 font-semibold text-[#DC2626]">
+                      {inviteError}
+                    </p>
+                  )}
                   Konveksi yang diundang akan menerima notifikasi resmi dan
                   diberikan akses langsung untuk melihat spesifikasi serta
                   mengajukan penawaran harga.
@@ -476,9 +503,10 @@ export function UmkmScoutingClient({
                     type="submit"
                     variant="default"
                     size="sm"
+                    disabled={inviting}
                     className="text-xs font-semibold rounded-[4px]"
                   >
-                    Kirim Undangan Sekarang
+                    {inviting ? "Mengirim..." : "Kirim Undangan Sekarang"}
                   </Button>
                 </div>
               </form>

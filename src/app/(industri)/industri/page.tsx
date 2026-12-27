@@ -12,6 +12,7 @@ import {
   Lock,
 } from "lucide-react";
 import { listRfqs } from "@/modules/rfq/repo";
+import { listIndustryOrders } from "@/modules/orders/repo";
 import { Button, PageHeader, SearchBar, StatusBadge } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +55,18 @@ export default async function IndustriDashboardPage({
 
   const sp = searchParams ? await searchParams : {};
   const currentTab = sp.tab || "aktif";
+
+  const industryOrders = orgId ? await listIndustryOrders(orgId) : [];
+  const activeOrders = industryOrders.filter(
+    (o) => !["COMPLETED", "CANCELLED", "FAILED"].includes(o.status)
+  );
+  const escrowTotal = industryOrders.reduce(
+    (sum, o) => sum + Number(o.escrowAccount?.balance ?? 0),
+    0
+  );
+  const escrowOrders = industryOrders.filter(
+    (o) => Number(o.escrowAccount?.balance ?? 0) > 0
+  );
 
   let displayedRfqs = activeRfqs;
   if (currentTab === "draft") displayedRfqs = draftRfqs;
@@ -165,10 +178,12 @@ export default async function IndustriDashboardPage({
             Order Berjalan
           </span>
           <p className="mt-1 font-heading text-2xl font-semibold tabular-nums text-[#0E1422]">
-            {isVerified ? "1" : "0"}
+            {activeOrders.length}
           </p>
           <span className="font-mono text-[11px] font-medium text-[#15803D]">
-            Milestone: Pemotongan bahan
+            {activeOrders.length > 0
+              ? "Order aktif sedang diproses"
+              : "Belum ada order berjalan"}
           </span>
         </div>
 
@@ -180,7 +195,7 @@ export default async function IndustriDashboardPage({
             <Layers className="h-4 w-4 text-[#2862E0]" />
           </div>
           <p className="mt-1 font-heading text-2xl font-semibold tabular-nums text-[#0E1422]">
-            {isVerified ? "Rp33.750.000" : "Rp0"}
+            Rp{Number(escrowTotal).toLocaleString("id-ID")}
           </p>
           <span className="font-mono text-[11px] text-[#5B6475]">
             100% didanai di awal
@@ -337,31 +352,53 @@ export default async function IndustriDashboardPage({
               Ringkasan Rekening Escrow
             </span>
             <p className="mt-1 font-heading text-2xl sm:text-3xl font-semibold tabular-nums text-[#0E1422]">
-              Rp33.750.000
+              Rp{Number(escrowTotal).toLocaleString("id-ID")}
             </p>
             <p className="mt-1 text-xs text-[#5B6475] leading-relaxed">
-              Total dana diamankan untuk Order{" "}
-              <span className="font-mono text-xs font-semibold text-[#2862E0]">
-                RFQ-0007
-              </span>{" "}
-              (CV Karya Mandiri Konveksi).
+              {escrowOrders.length > 0
+                ? `Total dana diamankan untuk ${escrowOrders.length} order.`
+                : "Belum ada dana escrow yang tercatat."}
             </p>
           </div>
 
-          <div className="space-y-2.5 pt-1 text-xs bg-white p-4 border border-[#E5E7EB] rounded-[4px]">
-            <div className="flex justify-between border-b border-[#E5E7EB] pb-2 text-[#5B6475]">
-              <span>Tahap 1 (Bahan Tiba 30%):</span>
-              <span className="font-mono font-semibold tabular-nums text-[#0E1422]">
-                Rp10.125.000
-              </span>
+          {escrowOrders.length > 0 ? (
+            <div className="space-y-3">
+              {escrowOrders.map((order) => {
+                const balance = Number(order.escrowAccount?.balance ?? 0);
+                return (
+                  <div
+                    key={order.id}
+                    className="space-y-2.5 text-xs bg-white p-4 border border-[#E5E7EB] rounded-[4px]"
+                  >
+                    <div className="flex justify-between border-b border-[#E5E7EB] pb-2 text-[#5B6475]">
+                      <span className="font-mono font-semibold text-[#2862E0]">
+                        {order.orderNumber}
+                      </span>
+                      <span className="font-mono font-semibold tabular-nums text-[#0E1422]">
+                        Rp{balance.toLocaleString("id-ID")}
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-b border-[#E5E7EB] pb-2 text-[#5B6475]">
+                      <span>Tahap 1 (Bahan Tiba 30%):</span>
+                      <span className="font-mono font-semibold tabular-nums text-[#0E1422]">
+                        Rp{Math.round(balance * 0.3).toLocaleString("id-ID")}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[#5B6475]">
+                      <span>Tahap 2 (Lolos QC 70%):</span>
+                      <span className="font-mono font-semibold tabular-nums text-[#0E1422]">
+                        Rp{Math.round(balance * 0.7).toLocaleString("id-ID")}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <div className="flex justify-between text-[#5B6475]">
-              <span>Tahap 2 (Lolos QC 70%):</span>
-              <span className="font-mono font-semibold tabular-nums text-[#0E1422]">
-                Rp23.625.000
-              </span>
+          ) : (
+            <div className="bg-white p-4 border border-[#E5E7EB] rounded-[4px] text-xs text-[#5B6475]">
+              Belum ada order yang didanai ke escrow.
             </div>
-          </div>
+          )}
 
           <div className="bg-[#EFF4FE] p-3.5 text-xs text-[#1E40AF] leading-relaxed rounded-[4px]">
             Dana Anda dilindungi penuh di bawah simulasi escrow RantaiNaik. Dana

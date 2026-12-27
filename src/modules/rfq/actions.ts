@@ -7,6 +7,7 @@ import * as service from "./service";
 import {
   createOrUpdateRfqSchema,
   createQuestionSchema,
+  inviteUmkmSchema,
   answerQuestionSchema,
   createAddendumSchema,
   cancelRfqSchema,
@@ -177,10 +178,14 @@ export async function answerQuestionAction(rawInput: unknown) {
     }
 
     const parsed = answerQuestionSchema.parse(rawInput);
-    await service.answerQuestion(parsed, orgId, session.user.id);
+    const updated = await service.answerQuestion(
+      parsed,
+      orgId,
+      session.user.id
+    );
 
-    revalidatePath(`/industri/rfq/${parsed.questionId}`);
-    revalidatePath(`/umkm/rfq/${parsed.questionId}`);
+    revalidatePath(`/industri/rfq/${updated.rfqId}`);
+    revalidatePath(`/umkm/rfq/${updated.rfqId}`);
 
     return { success: true };
   } catch (err: unknown) {
@@ -188,6 +193,44 @@ export async function answerQuestionAction(rawInput: unknown) {
     return {
       success: false,
       error: toUserMessage(err, "Gagal menjawab pertanyaan"),
+    };
+  }
+}
+
+export async function inviteUmkmAction(rawInput: unknown) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return {
+        success: false,
+        error: "Sesi tidak valid, silakan masuk kembali",
+      };
+    }
+
+    if (session.user.role !== "INDUSTRY") {
+      return {
+        success: false,
+        error: "Hanya akun Industri yang dapat mengundang UMKM",
+      };
+    }
+
+    const orgId = session.user.organizationId;
+    if (!orgId) {
+      return { success: false, error: "Organisasi industri tidak ditemukan" };
+    }
+
+    const parsed = inviteUmkmSchema.parse(rawInput);
+    const invitation = await service.inviteUmkm(parsed, orgId, session.user.id);
+
+    revalidatePath(`/industri/rfq/${parsed.rfqId}`);
+    revalidatePath("/industri/mitra");
+
+    return { success: true, invitationId: invitation.id };
+  } catch (err: unknown) {
+    console.error("[rfq] gagal mengundang UMKM:", err);
+    return {
+      success: false,
+      error: toUserMessage(err, "Gagal mengirim undangan"),
     };
   }
 }

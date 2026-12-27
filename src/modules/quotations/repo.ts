@@ -16,6 +16,29 @@ export async function markQuotationsNeedsConfirmationOnAddendum(rfqId: string) {
 }
 
 /**
+ * Daftar penawaran milik satu organisasi UMKM (PBI-139/150).
+ */
+export async function listUmkmQuotations(umkmOrgId: string) {
+  return db.quotation.findMany({
+    where: { umkmOrgId },
+    include: {
+      rfq: {
+        select: {
+          rfqNumber: true,
+          title: true,
+          allocationMode: true,
+          industryOrg: { select: { name: true, city: true } },
+          lots: { select: { id: true, name: true } },
+        },
+      },
+      items: true,
+      lots: true,
+    },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/**
  * Hitung komitmen kapasitas aktif UMKM dari penawaran aktif (Q-08).
  */
 export async function getUmkmActiveCapacityCommitment(

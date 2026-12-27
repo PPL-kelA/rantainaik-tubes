@@ -4,6 +4,10 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { TrendingUp, AlertTriangle, ArrowRight, FileCheck } from "lucide-react";
 import { StatusBadge, Button, PageHeader, SearchBar } from "@/components/ui";
+import { listUmkmOrders } from "@/modules/orders/repo";
+import { listUmkmQuotations } from "@/modules/quotations/repo";
+import { getOrganizationCapabilitiesSummary } from "@/modules/organizations/repo";
+import { getReadinessDashboardData } from "@/modules/readiness/service";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +25,69 @@ export default async function UmkmDashboardPage() {
   }
 
   const isVerified = session.user.status === "VERIFIED";
+  const orgId = session.user.organizationId || "";
+
+  const [orders, quotations, capabilities, readiness] = orgId
+    ? await Promise.all([
+        listUmkmOrders(orgId),
+        listUmkmQuotations(orgId),
+        getOrganizationCapabilitiesSummary(orgId),
+        getReadinessDashboardData(orgId),
+      ])
+    : [
+        [],
+        [],
+        [],
+        {
+          snapshot: {
+            totalScore: 0,
+            tier: "-",
+            tierDescription: "",
+            components: {
+              legalitas: { score: 0, maxScore: 20 },
+              kapasitas: { score: 0, maxScore: 20 },
+              mutu: { score: 0, maxScore: 20 },
+              rekamJejak: { score: 0, maxScore: 20 },
+              administrasi: { score: 0, maxScore: 10 },
+              finansial: { score: 0, maxScore: 10 },
+            },
+          },
+          recommendations: [],
+          calculatedAt: new Date().toISOString(),
+        } as unknown as Awaited<ReturnType<typeof getReadinessDashboardData>>,
+      ];
+
+  const activeOrders = orders.filter(
+    (o) => !["COMPLETED", "CANCELLED", "FAILED"].includes(o.status)
+  );
+  const activeQuotations = quotations.filter((q) =>
+    [
+      "SUBMITTED",
+      "NEEDS_CONFIRMATION",
+      "SHORTLISTED",
+      "REVISION_REQUESTED",
+      "RESUBMITTED",
+    ].includes(q.status)
+  );
+  const escrowTotal = orders.reduce(
+    (sum, o) => sum + Number(o.escrowAccount?.balance ?? 0),
+    0
+  );
+  const totalCapacity = capabilities.reduce(
+    (max, c) => Math.max(max, c.monthlyCapacity),
+    0
+  );
+  const usedCapacity = activeQuotations.reduce(
+    (sum, q) => sum + q.allocatedCapacity,
+    0
+  );
+  const capacityPercent =
+    totalCapacity > 0
+      ? Math.min(100, Math.round((usedCapacity / totalCapacity) * 100))
+      : 0;
+  const readinessScore = readiness.snapshot.totalScore;
+  const readinessTier = readiness.snapshot.tier;
+  const fastestStep = readiness.recommendations[0];
 
   return (
     <div className="w-full space-y-0 divide-y divide-[#E5E7EB] border border-[#E5E7EB] bg-white">
@@ -82,7 +149,7 @@ export default async function UmkmDashboardPage() {
                 variant="info"
                 className="px-2.5 py-1 font-mono text-xs rounded-[2px]"
               >
-                Readiness: 68/100 (Tier B)
+                Readiness: {readinessScore}/100 ({readinessTier})
               </StatusBadge>
             </div>
           }
@@ -101,11 +168,11 @@ export default async function UmkmDashboardPage() {
             Penawaran Aktif
           </span>
           <p className="mt-1 font-heading text-2xl font-semibold tabular-nums text-[#0E1422]">
-            {isVerified ? "3" : "0"}
+            {activeQuotations.length}
           </p>
           <span className="font-mono text-[11px] text-[#5B6475]">
             {isVerified
-              ? "1 perlu respons sampel"
+              ? "Penawaran aktif Anda"
               : "Fitur penawaran terkunci (BR-01)"}
           </span>
         </div>
@@ -115,10 +182,12 @@ export default async function UmkmDashboardPage() {
             Order Berjalan
           </span>
           <p className="mt-1 font-heading text-2xl font-semibold tabular-nums text-[#0E1422]">
-            {isVerified ? "2" : "0"}
+            {activeOrders.length}
           </p>
           <span className="font-mono text-[11px] font-medium text-[#15803D]">
-            Dalam produksi & QC
+            {activeOrders.length > 0
+              ? "Dalam produksi & QC"
+              : "Belum ada order berjalan"}
           </span>
         </div>
 
@@ -127,7 +196,7 @@ export default async function UmkmDashboardPage() {
             Dana di Escrow
           </span>
           <p className="mt-1 font-heading text-2xl font-semibold tabular-nums text-[#0E1422]">
-            {isVerified ? "Rp23.625.000" : "Rp0"}
+            Rp{Number(escrowTotal).toLocaleString("id-ID")}
           </p>
           <span className="font-mono text-[11px] font-medium text-[#2862E0]">
             Dijamin sistem platform
@@ -142,16 +211,17 @@ export default async function UmkmDashboardPage() {
             <TrendingUp className="h-4 w-4 text-[#2862E0]" />
           </div>
           <p className="mt-1 font-heading text-2xl font-semibold tabular-nums text-[#0E1422]">
-            62%
+            {capacityPercent}%
           </p>
           <div className="mt-2 h-1.5 w-full bg-[#E5E7EB] rounded-[2px] overflow-hidden">
             <div
               className="h-full bg-[#2862E0] rounded-[2px]"
-              style={{ width: "62%" }}
+              style={{ width: `${capacityPercent}%` }}
             />
           </div>
           <span className="font-mono text-[10px] text-[#5B6475] mt-1 block">
-            1.860 dari 3.000 pcs/bulan
+            {usedCapacity.toLocaleString("id-ID")} dari{" "}
+            {totalCapacity.toLocaleString("id-ID")} pcs/bulan
           </span>
         </div>
       </div>
@@ -314,14 +384,14 @@ export default async function UmkmDashboardPage() {
             </span>
             <div className="flex items-baseline gap-2 mt-1">
               <span className="font-heading text-3xl font-semibold tabular-nums text-[#0E1422]">
-                68
+                {readinessScore}
               </span>
               <span className="font-mono text-xs text-[#5B6475]">/ 100</span>
               <StatusBadge
                 variant="info"
                 className="ml-auto rounded-[2px] font-mono text-[11px]"
               >
-                Siap Kemitraan
+                {readinessTier}
               </StatusBadge>
             </div>
           </div>
@@ -330,33 +400,38 @@ export default async function UmkmDashboardPage() {
             <div className="flex justify-between border-b border-[#E5E7EB] pb-2 text-[#5B6475]">
               <span>Legalitas & Profil Usaha</span>
               <span className="font-mono font-semibold text-[#0E1422]">
-                17 / 20
+                {readiness.snapshot.components.legalitas.score} /{" "}
+                {readiness.snapshot.components.legalitas.maxScore}
               </span>
             </div>
             <div className="flex justify-between border-b border-[#E5E7EB] pb-2 text-[#5B6475]">
               <span>Fasilitas & Mesin Jahit</span>
               <span className="font-mono font-semibold text-[#0E1422]">
-                15 / 20
+                {readiness.snapshot.components.kapasitas.score} /{" "}
+                {readiness.snapshot.components.kapasitas.maxScore}
               </span>
             </div>
             <div className="flex justify-between border-b border-[#E5E7EB] pb-2 text-[#5B6475]">
               <span>SOP Mutu & Kontrol QC</span>
               <span className="font-mono font-semibold text-[#0E1422]">
-                12 / 20
+                {readiness.snapshot.components.mutu.score} /{" "}
+                {readiness.snapshot.components.mutu.maxScore}
               </span>
             </div>
             <div className="flex justify-between text-[#5B6475]">
               <span>Rekam Jejak Transaksi</span>
               <span className="font-mono font-semibold text-[#0E1422]">
-                10 / 20
+                {readiness.snapshot.components.rekamJejak.score} /{" "}
+                {readiness.snapshot.components.rekamJejak.maxScore}
               </span>
             </div>
           </div>
 
           <div className="space-y-2.5 pt-2">
             <p className="text-[11px] text-[#5B6475] leading-normal">
-              Tindakan tercepat naik tier: Unggah SOP QC jahit untuk mendapatkan
-              tambahan +5 poin.
+              {fastestStep
+                ? `Tindakan tercepat naik tier: ${fastestStep.text} (+${fastestStep.points} poin).`
+                : "Belum ada rekomendasi peningkatan skor."}
             </p>
             <Button
               variant="secondary"

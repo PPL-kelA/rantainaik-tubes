@@ -2,6 +2,16 @@
 
 > File ini adalah **memori bersama** antar sesi dan antar akun. Agen membacanya di awal sesi dan memperbaruinya di akhir sesi (`/handoff`). Tulis ringkas dan konkret.
 
+## Update terbaru — Fase 0 rencana perbaikan kode (2026-12-27, branch `feat/pbi-138-interaksi-rfq`)
+- **Disambungkan ke server (persist):**
+  - Jawaban Q&A industri: `IndustriRfqDetailClient` memanggil `answerQuestionAction` + `router.refresh()`; `answerQuestionAction` kini merevalidasi path berdasarkan `rfqId` (sebelumnya memakai `questionId`).
+  - Addendum industri: modal memanggil `createAddendumAction` + `router.refresh()`, error/loading ditampilkan.
+  - Undangan UMKM: schema `inviteUmkmSchema`, repo `findUmkmOrgById`/`createInvitation` (upsert), service `inviteUmkm` (hanya pemilik RFQ, RFQ OPEN, UMKM VERIFIED), action `inviteUmkmAction`, modal `UmkmScoutingClient` memanggil action. 4 unit test (`service.invite.test.ts`).
+- **Data mock dibuang / diganti query nyata:** kartu Order/Escrow dashboard industri dari `listIndustryOrders`; kartu & Readiness dashboard UMKM dari `listUmkmOrders`, `listUmkmQuotations`, `getOrganizationCapabilitiesSummary`, `getReadinessDashboardData`; tab Penawaran Masuk detail RFQ dari `listIndustryEvaluationQuotations` (empty state); `/umkm/penawaran` dari `listUmkmQuotations` (empty state); fallback angka fiktif direktori UMKM dihapus; badge "Kecocokan 80%" di `/umkm/rfq` dihapus; kartu "12 UMKM" wizard langkah 10 diganti keterangan belum tersedia; link "Pusat Bantuan & Panduan" diarahkan ke `/#bantuan` (bukan `/panduan` 404).
+- **Catatan:** repo `quotations` belum punya action/service simpan-kirim penawaran (Fase 1). `getOrganizationCapabilitiesSummary` ada di `src/modules/organizations/repo.ts`. `listUmkmQuotations` ada di `src/modules/quotations/repo.ts`.
+- **Belum dikerjakan dari Fase 0:** item 0.3 (panel kandidat berperingkat + estimasi kandidat nyata + skor kecocokan UMKM nyata) karena perlu keputusan pemetaan data RFQ (`categoryType`/fabric teks) ke vocabulary `MatchingRfqInput`/`CandidateCapabilityInput` sebelum memanggil `rankAndLogCandidates`; item 0.5 (anomali data RFQ-0024 lot & dokumen CV Karya Mandiri) butuh izin menulis DB demo. Semua test 168 lulus, typecheck & eslint file berubah hijau.
+- **Verifikasi GUI:** jalankan `05-Panduan-Pemakaian-Website.md` Bagian 0.1–0.4 & 0.6 setelah deploy.
+
 ## Update terbaru — pemulihan produksi + uji live (2026-12-25)
 - **DB produksi tertinggal dari skema `main`.** `main@7dd263a` (merge PR #15 PBI-162/163 + PR #16 PBI-171/176) memakai tabel/kolom yang belum ada di DB yang dipakai deployment: `orders`, `order_groups`, `order_milestones`, `escrow_accounts`, `escrow_ledger_entries`, `fundings`, `payout_accounts`, `qc_records`, `qc_defects`, `disputes`, `dispute_evidence`, kolom `orders.on_time_delivery/reject_rate/received_at/rework_due_at/inactivity_*`, dan `platform_configs.umkm_inactivity_days`.
 - **Gejala:** 500 (`This page couldn’t load`) di `/industri/order`, `/umkm/order`, `/industri/sengketa`, `/umkm/sengketa`, `/admin/sengketa`, `/admin/ledger`, `/umkm/readiness`, dan award (`/industri/order?awardRfq=…`). Halaman yang tidak menyentuh `Order` normal.

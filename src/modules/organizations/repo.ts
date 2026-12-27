@@ -17,6 +17,13 @@ export async function getOrganizationById(orgId: string) {
   });
 }
 
+export async function getOrganizationCapabilitiesSummary(orgId: string) {
+  return db.capability.findMany({
+    where: { organizationId: orgId },
+    select: { monthlyCapacity: true, minOrderQty: true },
+  });
+}
+
 export async function getOrganizationByUserId(userId: string) {
   const member = await db.organizationMember.findFirst({
     where: { userId },

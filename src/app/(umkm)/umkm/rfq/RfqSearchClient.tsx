@@ -92,17 +92,6 @@ export function RfqSearchClient({
   };
 
   // Helper estimasi skor kecocokan berdasarkan kategori dan kapabilitas UMKM
-  const getMatchScore = (rfq: SerializedSearchRfq): number => {
-    let score = 75; // Baseline
-    const rfqCat = rfq.categoryType.toLowerCase();
-    const hasCategoryMatch = userCapabilityCategories.some(
-      (c) => c.includes(rfqCat) || rfqCat.includes(c)
-    );
-    if (hasCategoryMatch) score += 18;
-    if (rfq.totalQuantity <= 1000) score += 5;
-    return Math.min(98, score);
-  };
-
   // Filter & Sort Rfqs
   const filteredRfqs = useMemo(() => {
     return rfqs
@@ -444,8 +433,6 @@ export function RfqSearchClient({
           {filteredRfqs.length > 0 ? (
             <div className="divide-y divide-[#E5E7EB]">
               {filteredRfqs.map((rfq) => {
-                const matchScore = getMatchScore(rfq);
-
                 return (
                   <div
                     key={rfq.id}
@@ -456,10 +443,6 @@ export function RfqSearchClient({
                       <div className="flex items-center gap-2">
                         <span className="font-mono text-xs font-semibold text-[#2862E0] bg-[#EFF4FE] px-2 py-0.5 rounded-[2px]">
                           {rfq.rfqNumber}
-                        </span>
-                        <span className="font-mono text-[11px] font-semibold bg-[#DCFCE7] text-[#15803D] px-2 py-0.5 rounded-[2px] flex items-center gap-1">
-                          <Sparkles className="h-3 w-3" />
-                          Kecocokan {matchScore}%
                         </span>
                       </div>
                       <StatusBadge status="OPEN">Dibuka</StatusBadge>
