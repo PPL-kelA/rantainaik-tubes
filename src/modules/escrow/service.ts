@@ -46,6 +46,31 @@ export async function savePayoutAccount(
   return account;
 }
 
+export async function releaseStageOne(
+  orderId: string,
+  actorId?: string | null
+) {
+  const config = await loadPlatformConfig();
+  const result = await repo.releaseStageOneInDb({
+    orderId,
+    commissionPercent: config.params.commissionPercent,
+    actorId,
+  });
+  await audit({
+    entity: "ESCROW",
+    entityId: orderId,
+    action: "ESCROW_STAGE1_RELEASED",
+    actorId,
+    details: {
+      grossAmount: result.grossAmount.toString(),
+      commission: result.commission.toString(),
+      payout: result.payout.toString(),
+      remainingBalance: result.remainingBalance.toString(),
+    },
+  });
+  return result;
+}
+
 export function getCommissionAmount(amount: number, commissionPercent: number) {
   return calculateCommission(amount, commissionPercent);
 }

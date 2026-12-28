@@ -2,9 +2,11 @@ import { auth } from "@/lib/auth";
 import { requireRole } from "@/modules/auth/rules";
 import { redirect } from "next/navigation";
 import { listIndustryEvaluationQuotations } from "@/modules/quotations/evaluation-repo";
+import { calculateEvaluationScore } from "@/modules/quotations/evaluation";
+import { getQuotationTimingInfo } from "@/modules/quotations/rules";
 import {
   QuotationEvaluationClient,
-  QuotationEvaluationItem,
+  type QuotationEvaluationItem,
 } from "./QuotationEvaluationClient";
 
 export const dynamic = "force-dynamic";
@@ -21,10 +23,47 @@ export default async function IndustriPenawaranPage() {
 
   const orgId = session.user.organizationId || "";
   const rows = orgId ? await listIndustryEvaluationQuotations(orgId) : [];
+
+  // Hitung harga satuan terendah per RFQ untuk skor evaluasi harga
+  const lowestPriceByRfq = new Map<string, number>();
+  for (const row of rows) {
+    const unitPrice = row.items[0] ? Number(row.items[0].unitPrice) : 0;
+    if (unitPrice <= 0) continue;
+    const prev = lowestPriceByRfq.get(row.rfqId);
+    if (prev === undefined || unitPrice < prev) {
+      lowestPriceByRfq.set(row.rfqId, unitPrice);
+    }
+  }
+
   const quotations: QuotationEvaluationItem[] = rows.map((row) => {
     const firstItem = row.items[0];
+    const unitPrice = firstItem ? Number(firstItem.unitPrice) : 0;
+    const lowestUnitPrice = lowestPriceByRfq.get(row.rfqId) ?? unitPrice;
     const latestReadiness = row.umkmOrg.readinessSnapshots[0];
+    const readinessScore = latestReadiness?.totalScore ?? 50;
     const quantity = row.items.reduce((sum, item) => sum + item.quantity, 0);
+    const { targetLeadTimeDays } = getQuotationTimingInfo(
+      row.rfq.quotationDeadline,
+      row.rfq.targetDeliveryDate
+    );
+
+    const terms =
+      row.requestedTerms && typeof row.requestedTerms === "object"
+        ? (row.requestedTerms as Record<string, unknown>)
+        : null;
+
+    const evaluationScore = calculateEvaluationScore({
+      unitPrice,
+      lowestUnitPrice,
+      compliancePercent: row.compliancePercent,
+      leadTimeDays: row.leadTimeDays,
+      targetLeadTimeDays,
+      readinessScore,
+      rating: 4,
+    });
+
+    const latestSample = row.sampleRequests.find((s) => s.status !== "CANCELLED");
+
     return {
       id: row.id,
       quotationNumber: `QUO-${row.id.slice(-8).toUpperCase()}`,
@@ -32,34 +71,59 @@ export default async function IndustriPenawaranPage() {
       rfqNumber: row.rfq.rfqNumber,
       rfqTitle: row.rfq.title,
       allocationMode: row.rfq.allocationMode,
+      needSample: row.rfq.needSample,
       umkmOrg: {
         id: row.umkmOrgId,
         name: row.umkmOrg.name,
         city: row.umkmOrg.city,
         province: row.umkmOrg.province,
-        readinessScore: latestReadiness?.totalScore ?? 50,
+        readinessScore,
         readinessTier: latestReadiness?.tier ?? "Belum memiliki snapshot",
         isVerified: row.umkmOrg.verificationStatus === "VERIFIED",
       },
-      unitPrice: firstItem ? Number(firstItem.unitPrice) : 0,
+      unitPrice,
       totalPrice: Number(row.totalAmount),
       offeredQuantity: quantity,
       leadTimeDays: row.leadTimeDays,
-      rfqTargetLeadTime: 30,
+      rfqTargetLeadTime: targetLeadTimeDays,
+      compliancePercent: row.compliancePercent,
+      evaluationScore,
       capacityCommitmentPercent: row.allocatedCapacity,
       status:
-        row.status === "SUBMITTED"
-          ? "SUBMITTED"
-          : row.status === "ACCEPTED"
-            ? "ACCEPTED"
+        row.status === "ACCEPTED"
+          ? "ACCEPTED"
+          : row.status === "REVISION_REQUESTED"
+            ? "REVISION_REQUESTED"
             : row.status === "REJECTED" ||
                 row.status === "WITHDRAWN" ||
                 row.status === "EXPIRED"
               ? "REJECTED"
-              : "REVISION_REQUESTED",
-      revisionNote: null,
+              : "SUBMITTED",
+      rawStatus: row.status,
+      revisionNote:
+        typeof terms?.revisionNote === "string" ? terms.revisionNote : null,
+      hasRevisionRoundUsed: Boolean(
+        terms?.revisionRequestedAt || row.version > 1
+      ),
       sampleOffered: row.sampleRequests.length > 0,
+      sampleStatus: latestSample?.status ?? null,
       shortlisted: row.shortlists.length > 0,
+      orderId: row.orders[0]?.id ?? null,
+      orderNumber: row.orders[0]?.orderNumber ?? null,
+      lots: row.lots.map((ql) => {
+        const rfqLot = row.rfq.lots.find((l) => l.id === ql.rfqLotId);
+        const lotSample = row.sampleRequests.find(
+          (s) => s.rfqLotId === ql.rfqLotId && s.status !== "CANCELLED"
+        );
+        return {
+          rfqLotId: ql.rfqLotId,
+          lotName: rfqLot?.name ?? ql.rfqLotId,
+          qtyTotal: rfqLot?.qtyTotal ?? 0,
+          unitPrice: Number(ql.unitPrice),
+          status: ql.status,
+          sampleStatus: lotSample?.status ?? null,
+        };
+      }),
       submittedAt: row.createdAt.toISOString(),
     };
   });

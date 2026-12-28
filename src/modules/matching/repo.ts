@@ -18,6 +18,33 @@ export async function recordMatchEvents(
   });
 }
 
+export async function listVerifiedUmkmCandidatesForMatching() {
+  return db.organization.findMany({
+    where: {
+      type: "UMKM",
+      verificationStatus: "VERIFIED",
+    },
+    include: {
+      capabilities: {
+        include: { category: { select: { id: true, name: true, slug: true } } },
+      },
+      readinessSnapshots: {
+        orderBy: { calculatedAt: "desc" },
+        take: 1,
+      },
+      quotations: {
+        where: {
+          status: {
+            in: ["SUBMITTED", "SHORTLISTED", "RESUBMITTED", "ACCEPTED"],
+          },
+        },
+        select: { allocatedCapacity: true },
+      },
+    },
+    take: 100,
+  });
+}
+
 export async function searchUmkmDirectoryRepo(params: {
   query?: string;
   city?: string;

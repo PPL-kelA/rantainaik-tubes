@@ -25,6 +25,11 @@ export async function listIndustryEvaluationQuotations(
       compliances: true,
       shortlists: true,
       sampleRequests: true,
+      orders: {
+        select: { id: true, orderNumber: true },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+      },
     },
     orderBy: { createdAt: "desc" },
   });
@@ -77,6 +82,59 @@ export async function countLotWinners(rfqLotId: string, umkmOrgId: string) {
   });
 }
 
+export async function countUmkmWonLotsInRfq(rfqId: string, umkmOrgId: string) {
+  return db.quotationLot.count({
+    where: {
+      status: "WON",
+      quotation: { rfqId, umkmOrgId },
+    },
+  });
+}
+
+export async function countRfqWonQuotations(rfqId: string) {
+  return db.quotation.count({
+    where: { rfqId, status: "ACCEPTED" },
+  });
+}
+
+export async function requestQuotationRevision(input: {
+  quotationId: string;
+  revisionNote: string;
+  revisionDueAt: Date;
+}) {
+  return db.quotation.update({
+    where: { id: input.quotationId },
+    data: {
+      status: "REVISION_REQUESTED",
+      requestedTerms: {
+        revisionNote: input.revisionNote,
+        revisionRequestedAt: new Date().toISOString(),
+        revisionDueAt: input.revisionDueAt.toISOString(),
+      },
+    },
+  });
+}
+
+export async function rejectQuotationRecord(quotationId: string) {
+  return db.quotation.update({
+    where: { id: quotationId },
+    data: { status: "REJECTED" },
+  });
+}
+
+export async function findExistingSampleRequest(input: {
+  quotationId: string;
+  rfqLotId: string | null;
+}) {
+  return db.sampleRequest.findFirst({
+    where: {
+      quotationId: input.quotationId,
+      rfqLotId: input.rfqLotId,
+      status: { not: "CANCELLED" },
+    },
+  });
+}
+
 export async function countUnawardedLots(rfqId: string) {
   return db.rfqLot.count({
     where: { rfqId, status: { not: "WON" } },
@@ -117,7 +175,16 @@ export async function setQuotationWinner(rfqId: string, quotationId: string) {
     await tx.quotation.updateMany({
       where: {
         rfqId,
-        status: { in: ["SUBMITTED", "RESUBMITTED", "SHORTLISTED"] },
+        id: { not: quotationId },
+        status: {
+          in: [
+            "SUBMITTED",
+            "RESUBMITTED",
+            "SHORTLISTED",
+            "NEEDS_CONFIRMATION",
+            "REVISION_REQUESTED",
+          ],
+        },
       },
       data: { status: "REJECTED" },
     });
@@ -153,9 +220,21 @@ export async function setLotAward(input: {
       where: { id: input.rfqLotId },
       data: { status: input.status === "WON" ? "WON" : "OPEN" },
     });
+
+    if (input.status === "WON") {
+      // Spec 7.4.6: Penawaran berstatus ACCEPTED bila minimal satu lotnya menang
+      await tx.quotation.update({
+        where: { id: input.quotationId },
+        data: { status: "ACCEPTED" },
+      });
+    }
+
+    const remaining = await tx.rfqLot.count({
+      where: { rfqId: input.rfqId, status: { not: "WON" } },
+    });
     await tx.rfq.update({
       where: { id: input.rfqId },
-      data: { status: "AWARDED" },
+      data: { status: remaining === 0 ? "AWARDED" : "AWARDED_PARTIAL" },
     });
   });
 }

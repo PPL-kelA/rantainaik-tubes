@@ -92,7 +92,13 @@ export async function listIndustryOrders(industryOrgId: string) {
   return db.order.findMany({
     where: { rfq: { industryOrgId } },
     include: {
-      rfq: { select: { rfqNumber: true, title: true } },
+      rfq: {
+        select: {
+          rfqNumber: true,
+          title: true,
+          industryOrg: { select: { name: true } },
+        },
+      },
       rfqLot: { select: { id: true, name: true } },
       umkmOrg: {
         select: { id: true, name: true, city: true, verificationStatus: true },
@@ -108,7 +114,13 @@ export async function listUmkmOrders(umkmOrgId: string) {
   return db.order.findMany({
     where: { umkmOrgId },
     include: {
-      rfq: { select: { rfqNumber: true, title: true } },
+      rfq: {
+        select: {
+          rfqNumber: true,
+          title: true,
+          industryOrg: { select: { name: true } },
+        },
+      },
       rfqLot: { select: { id: true, name: true } },
       milestones: { orderBy: { sequence: "asc" } },
       escrowAccount: true,
@@ -144,7 +156,7 @@ export async function getIndustryOrder(orderId: string, industryOrgId: string) {
       },
       rfqLot: { include: { sizes: true } },
       umkmOrg: true,
-      milestones: true,
+      milestones: { orderBy: { sequence: "asc" } },
       escrowAccount: true,
       qcRecords: {
         orderBy: { createdAt: "desc" },
@@ -165,7 +177,7 @@ export async function getUmkmOrder(orderId: string, umkmOrgId: string) {
       rfq: true,
       rfqLot: true,
       umkmOrg: true,
-      milestones: true,
+      milestones: { orderBy: { sequence: "asc" } },
       escrowAccount: true,
     },
   });

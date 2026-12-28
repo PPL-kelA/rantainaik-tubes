@@ -3,6 +3,8 @@ import { redirect, notFound } from "next/navigation";
 import { findRfqById, findRfqByNumber } from "@/modules/rfq/repo";
 import { canViewIndustryRfq } from "@/modules/rfq/ownership";
 import { listIndustryEvaluationQuotations } from "@/modules/quotations/evaluation-repo";
+import { listRankedCandidatesForRfq } from "@/modules/matching/service";
+import { getQuotationTimingInfo } from "@/modules/quotations/rules";
 import {
   IndustriRfqDetailClient,
   SerializedRfq,
@@ -151,11 +153,29 @@ export default async function IndustriRfqDetailPage({
       };
     });
 
+  const { targetLeadTimeDays } = getQuotationTimingInfo(
+    rfq.quotationDeadline,
+    rfq.targetDeliveryDate
+  );
+  const candidates = await listRankedCandidatesForRfq({
+    rfqCategoryType: rfq.categoryType,
+    rfqTotalQty: rfq.items.reduce((sum, it) => sum + it.totalQuantity, 0),
+    rfqDeliveryLocation: rfq.deliveryLocation,
+    rfqFabrics: rfq.items.map((it) => it.fabricType),
+    rfqDecorations: rfq.items
+      .map((it) => it.decorationType)
+      .filter((d): d is string => Boolean(d)),
+    rfqTargetLeadTimeDays: targetLeadTimeDays,
+    rfqLots: rfq.lots?.map((l) => ({ name: l.name, qtyTotal: l.qtyTotal })),
+    invitedOrgIds: rfq.invitations.map((inv) => inv.umkmOrgId),
+  });
+
   return (
     <IndustriRfqDetailClient
       rfq={serializedRfq}
       companyName={session.user.organizationName || "Perusahaan Industri"}
       quotations={quotations}
+      candidates={candidates}
     />
   );
 }

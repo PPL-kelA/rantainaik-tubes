@@ -3,6 +3,7 @@ import { requireRole } from "@/modules/auth/rules";
 import { redirect } from "next/navigation";
 import { getUserOrganization } from "@/modules/organizations/service";
 import { listUmkmQuotations } from "@/modules/quotations/repo";
+import { getQuotationTimingInfo } from "@/modules/quotations/rules";
 import { QuotationListClient } from "./QuotationListClient";
 
 export const dynamic = "force-dynamic";
@@ -19,9 +20,20 @@ export interface SerializedQuotationItem {
   unitPrice: number;
   totalQuantity: number;
   leadTimeDays: number;
-  status: "SUBMITTED" | "REVISION_REQUESTED" | "ACCEPTED" | "REJECTED";
+  version: number;
+  compliancePercent: number;
+  rawStatus: string;
+  status:
+    | "DRAFT"
+    | "SUBMITTED"
+    | "NEEDS_CONFIRMATION"
+    | "REVISION_REQUESTED"
+    | "ACCEPTED"
+    | "REJECTED"
+    | "WITHDRAWN";
   submittedAt: string;
   validUntil: string;
+  isDeadlinePassed: boolean;
   lotSummary?: string | null;
   revisionNote?: string | null;
 }
@@ -59,13 +71,19 @@ export default async function UmkmQuotationManagementPage() {
     );
     const totalOfferedPrice = Number(row.totalAmount);
     const status: SerializedQuotationItem["status"] =
-      row.status === "ACCEPTED"
-        ? "ACCEPTED"
-        : row.status === "REVISION_REQUESTED"
-          ? "REVISION_REQUESTED"
-          : ["REJECTED", "WITHDRAWN", "EXPIRED"].includes(row.status)
-            ? "REJECTED"
-            : "SUBMITTED";
+      row.status === "DRAFT"
+        ? "DRAFT"
+        : row.status === "NEEDS_CONFIRMATION"
+          ? "NEEDS_CONFIRMATION"
+          : row.status === "ACCEPTED"
+            ? "ACCEPTED"
+            : row.status === "REVISION_REQUESTED"
+              ? "REVISION_REQUESTED"
+              : row.status === "WITHDRAWN"
+                ? "WITHDRAWN"
+                : ["REJECTED", "EXPIRED"].includes(row.status)
+                  ? "REJECTED"
+                  : "SUBMITTED";
     const lotNames = row.lots
       .map(
         (lot) =>
@@ -73,6 +91,12 @@ export default async function UmkmQuotationManagementPage() {
           lot.rfqLotId
       )
       .filter(Boolean);
+    const terms =
+      row.requestedTerms && typeof row.requestedTerms === "object"
+        ? (row.requestedTerms as Record<string, unknown>)
+        : null;
+    const revisionNote =
+      typeof terms?.revisionNote === "string" ? terms.revisionNote : null;
     return {
       id: row.id,
       quotationNumber: `Q-${row.id.slice(-6).toUpperCase()}`,
@@ -90,11 +114,17 @@ export default async function UmkmQuotationManagementPage() {
             : 0,
       totalQuantity,
       leadTimeDays: row.leadTimeDays,
+      version: row.version,
+      compliancePercent: row.compliancePercent,
+      rawStatus: row.status,
       status,
       submittedAt: row.createdAt.toISOString(),
       validUntil: row.validUntil.toISOString(),
-      lotSummary: lotNames.length > 0 ? lotNames.join(", ") : null,
-      revisionNote: null,
+      isDeadlinePassed: getQuotationTimingInfo(row.rfq.quotationDeadline)
+        .isDeadlinePassed,
+      lotSummary:
+        lotNames.length > 0 ? `Lot: ${lotNames.join(", ")}` : null,
+      revisionNote,
     };
   });
 

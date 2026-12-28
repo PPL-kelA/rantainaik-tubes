@@ -125,9 +125,93 @@ interface RfqDetailClientProps {
   currentUserId: string;
   userRole: string;
   userOrgId: string;
+  isDeadlinePassed?: boolean;
+  umkmVerificationStatus?: "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED";
+  buyerReputation?: {
+    totalOrders: number;
+    completedOrders: number;
+    cancellationCount: number;
+    expiredFundingCount: number;
+    onTimeFundingPercent: number | null;
+    disputeCount: number;
+    averageRating: number | null;
+    reviewCount: number;
+  };
+  existingQuotation?: {
+    id: string;
+    status: string;
+    version: number;
+    totalAmount: number;
+  } | null;
 }
 
-export function RfqDetailClient({ rfq, userRole }: RfqDetailClientProps) {
+const ADDENDUM_FIELD_LABELS: Record<string, string> = {
+  dimensionTolerance: "Toleransi Dimensi",
+  fabricType: "Jenis Kain",
+  color: "Warna",
+  quotationDeadline: "Tenggat Penawaran",
+  targetDeliveryDate: "Target Kirim",
+  aqlStandard: "Standar AQL",
+  quantityTolerancePercent: "Toleransi Kuantitas",
+  decorationType: "Jenis Dekorasi",
+  labelPackingNotes: "Label & Kemasan",
+  constructionNotes: "Catatan Konstruksi",
+  deliveryLocation: "Lokasi Pengiriman",
+};
+
+function renderAddendumChanges(changes: unknown) {
+  if (!changes || typeof changes !== "object") return null;
+  const obj = changes as Record<string, unknown>;
+
+  if ("field" in obj && ("before" in obj || "after" in obj)) {
+    const fieldKey = String(obj.field ?? "");
+    const label = ADDENDUM_FIELD_LABELS[fieldKey] ?? fieldKey;
+    const before = obj.before != null ? String(obj.before) : "-";
+    const after = obj.after != null ? String(obj.after) : "-";
+    return (
+      <div className="rounded-[4px] bg-white border border-[#E5E7EB] p-3 text-xs space-y-1">
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#5B6475] block">
+          Rincian Perubahan
+        </span>
+        <p className="text-[#0E1422]">
+          <strong className="font-semibold">{label}:</strong>{" "}
+          <span className="text-[#5B6475] line-through">{before}</span>{" "}
+          <span className="text-[#2862E0] font-semibold">→ {after}</span>
+        </p>
+      </div>
+    );
+  }
+
+  const entries = Object.entries(obj);
+  if (entries.length === 0) return null;
+
+  return (
+    <div className="rounded-[4px] bg-white border border-[#E5E7EB] p-3 text-xs space-y-1.5">
+      <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#5B6475] block">
+        Rincian Perubahan
+      </span>
+      <ul className="space-y-1 text-[#0E1422]">
+        {entries.map(([key, value]) => (
+          <li key={key}>
+            <strong className="font-semibold">
+              {ADDENDUM_FIELD_LABELS[key] ?? key}:
+            </strong>{" "}
+            <span>{typeof value === "object" ? JSON.stringify(value) : String(value)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+export function RfqDetailClient({
+  rfq,
+  userRole,
+  isDeadlinePassed = false,
+  umkmVerificationStatus = "VERIFIED",
+  buyerReputation,
+  existingQuotation = null,
+}: RfqDetailClientProps) {
   const [activeTab, setActiveTab] = useState<
     "spesifikasi" | "lot" | "tanya_jawab" | "addendum"
   >("spesifikasi");
@@ -895,11 +979,7 @@ export function RfqDetailClient({ rfq, userRole }: RfqDetailClientProps) {
                         <p className="text-sm font-semibold text-[#0E1422]">
                           {add.summary}
                         </p>
-                        {Boolean(add.changes) && (
-                          <pre className="p-2.5 rounded-[2px] bg-white border border-[#E5E7EB] text-[11px] font-mono text-[#374151] overflow-x-auto">
-                            {JSON.stringify(add.changes, null, 2)}
-                          </pre>
-                        )}
+                        {renderAddendumChanges(add.changes)}
                       </div>
                     ))
                   ) : (
@@ -916,9 +996,9 @@ export function RfqDetailClient({ rfq, userRole }: RfqDetailClientProps) {
         {/* Kolom Kanan (4/12 Sticky) */}
         <div className="lg:col-span-4 p-6 sm:p-8 space-y-6 bg-[#FAFBFC]">
           {/* CTA Penawaran */}
-          <div className="rounded-[4px] border border-[#E5E7EB] bg-white p-5 space-y-4 text-center">
-            <div className="space-y-1">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-[#5B6475]">
+          <div className="rounded-[4px] border border-[#E5E7EB] bg-white p-5 space-y-4">
+            <div className="space-y-1 text-center">
+              <span className="font-mono text-[11px] uppercase tracking-wider text-[#5B6475] block">
                 Status Pengadaan:
               </span>
               <p className="font-heading text-lg font-semibold text-[#0E1422]">
@@ -926,17 +1006,93 @@ export function RfqDetailClient({ rfq, userRole }: RfqDetailClientProps) {
               </p>
             </div>
 
-            <button
-              disabled
-              className="w-full rounded-[4px] bg-[#2862E0] py-2.5 text-xs font-semibold text-white opacity-80 cursor-not-allowed flex items-center justify-center gap-1.5"
-            >
-              <Lock className="h-3.5 w-3.5" />
-              Kirim Penawaran (Tahap 10)
-            </button>
-            <p className="text-[11px] text-[#5B6475] leading-relaxed">
-              Fitur penawaran terstruktur akan aktif di Tahap 10. Saat ini Anda
-              dapat meninjau spesifikasi dan mengajukan pertanyaan.
-            </p>
+            {existingQuotation && (
+              <div className="rounded-[4px] border border-[#E5E7EB] bg-[#FAFBFC] p-3 text-left text-xs space-y-2 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
+                  <span className="text-[#5B6475] shrink-0">
+                    Penawaran Anda:
+                  </span>
+                  <StatusBadge status={existingQuotation.status}>
+                    {existingQuotation.status} · v{existingQuotation.version}
+                  </StatusBadge>
+                </div>
+                <p className="font-mono text-sm font-semibold text-[#0E1422]">
+                  {new Intl.NumberFormat("id-ID", {
+                    style: "currency",
+                    currency: "IDR",
+                    maximumFractionDigits: 0,
+                  }).format(existingQuotation.totalAmount)}
+                </p>
+              </div>
+            )}
+
+            {userRole === "UMKM" ? (
+              umkmVerificationStatus !== "VERIFIED" ? (
+                <div className="space-y-3">
+                  <div className="rounded-[4px] border border-[#DC2626]/30 bg-[#FEF2F2] p-3 text-xs text-[#B91C1C] flex items-start gap-2 text-left">
+                    <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+                    <span>
+                      Anda belum dapat mengirim penawaran karena status akun
+                      masih <strong>{umkmVerificationStatus}</strong>. Lengkapi
+                      dokumen legalitas di halaman{" "}
+                      <Link
+                        href="/umkm/profil"
+                        className="font-semibold underline"
+                      >
+                        Profil UMKM
+                      </Link>
+                      .
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled
+                    className="w-full rounded-[4px] bg-[#E5E7EB] py-2.5 px-3 text-xs font-semibold text-[#6B7280] cursor-not-allowed flex items-center justify-center gap-1.5"
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                    Kirim Penawaran
+                  </button>
+                </div>
+              ) : isDeadlinePassed && !existingQuotation ? (
+                <div className="space-y-2.5">
+                  <Link
+                    href={`/umkm/rfq/${rfq.rfqNumber}/penawaran`}
+                    className="w-full rounded-[4px] border border-[#DC2626]/30 bg-[#FEF2F2] py-2.5 px-3 text-xs font-semibold text-[#B91C1C] flex items-center justify-center gap-1.5 hover:bg-[#FEE2E2] transition-colors text-center"
+                  >
+                    <Lock className="h-3.5 w-3.5 shrink-0" />
+                    Tenggat Lewat — Penawaran Terkunci
+                  </Link>
+                  <p className="text-[11px] text-[#5B6475] leading-relaxed text-center px-1">
+                    Tenggat penawaran sudah berakhir sehingga pengajuan baru
+                    ditutup.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  <Link
+                    href={`/umkm/rfq/${rfq.rfqNumber}/penawaran`}
+                    className="w-full rounded-[4px] bg-[#2862E0] py-2.5 px-3 text-xs font-semibold text-white hover:bg-[#2858B8] flex items-center justify-center gap-1.5 transition-colors text-center"
+                  >
+                    <Send className="h-3.5 w-3.5 shrink-0" />
+                    {existingQuotation
+                      ? existingQuotation.status === "DRAFT"
+                        ? "Lanjutkan Draft Penawaran"
+                        : "Lihat / Revisi Penawaran"
+                      : "Kirim Penawaran"}
+                  </Link>
+                  <p className="text-[11px] text-[#5B6475] leading-relaxed text-center px-1">
+                    {rfq.allocationMode === "LOT"
+                      ? `RFQ mode LOT (maks ${rfq.maxLotsPerUmkm ?? 1} lot/UMKM). Isi harga, lead time, kapasitas, dan matriks kesesuaian.`
+                      : "Lengkapi harga per item, biaya tambahan, jadwal, dan matriks kesesuaian persyaratan."}
+                  </p>
+                </div>
+              )
+            ) : (
+              <p className="text-[11px] text-[#5B6475] leading-relaxed text-center">
+                Hanya akun mitra UMKM terverifikasi yang dapat mengirim
+                penawaran.
+              </p>
+            )}
           </div>
 
           {/* Rekam Jejak Pembeli Industri (P7) */}
@@ -965,9 +1121,50 @@ export function RfqDetailClient({ rfq, userRole }: RfqDetailClientProps) {
                   <StatusBadge status="VERIFIED" />
                 </div>
                 <div className="py-2 flex justify-between">
-                  <span className="text-[#5B6475]">Didanai Penuh:</span>
+                  <span className="text-[#5B6475]">Rating Mitra UMKM:</span>
                   <span className="font-semibold font-mono text-[#0E1422]">
-                    100% Escrow
+                    {buyerReputation?.averageRating != null
+                      ? `★ ${buyerReputation.averageRating} (${buyerReputation.reviewCount})`
+                      : "Belum ada ulasan"}
+                  </span>
+                </div>
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <span className="text-[#5B6475]">Ketepatan Pendanaan:</span>
+                  <span className="font-semibold font-mono text-[#15803D] whitespace-nowrap">
+                    {buyerReputation?.onTimeFundingPercent != null
+                      ? `${buyerReputation.onTimeFundingPercent}% tepat waktu`
+                      : "100% Escrow"}
+                  </span>
+                </div>
+                <div className="py-2 flex justify-between">
+                  <span className="text-[#5B6475]">Order Selesai:</span>
+                  <span className="font-medium font-mono text-[#0E1422]">
+                    {buyerReputation?.completedOrders ?? 0} /{" "}
+                    {buyerReputation?.totalOrders ?? 0}
+                  </span>
+                </div>
+                <div className="py-2 flex justify-between">
+                  <span className="text-[#5B6475]">Pembatalan Sepihak:</span>
+                  <span
+                    className={`font-medium font-mono ${
+                      (buyerReputation?.cancellationCount ?? 0) > 0
+                        ? "text-[#B45309]"
+                        : "text-[#0E1422]"
+                    }`}
+                  >
+                    {buyerReputation?.cancellationCount ?? 0}x
+                  </span>
+                </div>
+                <div className="py-2 flex justify-between">
+                  <span className="text-[#5B6475]">Jumlah Sengketa:</span>
+                  <span
+                    className={`font-medium font-mono ${
+                      (buyerReputation?.disputeCount ?? 0) > 0
+                        ? "text-[#B91C1C]"
+                        : "text-[#0E1422]"
+                    }`}
+                  >
+                    {buyerReputation?.disputeCount ?? 0}x
                   </span>
                 </div>
                 <div className="py-2 flex justify-between">
@@ -998,10 +1195,10 @@ export function RfqDetailClient({ rfq, userRole }: RfqDetailClientProps) {
                   {rfq.addendums.length}
                 </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span>Mode Alokasi:</span>
-                <span className="font-semibold text-[#0E1422]">
-                  {rfq.allocationMode} (Satu Pemenang)
+                <span className="font-semibold text-[#0E1422] whitespace-nowrap text-right">
+                  {rfq.allocationMode === "TUNGGAL" ? "TUNGGAL" : "SPLIT LOT"}
                 </span>
               </div>
             </div>

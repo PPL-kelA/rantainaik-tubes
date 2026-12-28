@@ -4,7 +4,8 @@ import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
-import { HelpCircle, Bell, LogOut, LogIn, UserPlus } from "lucide-react";
+import { HelpCircle, LogOut, LogIn, UserPlus } from "lucide-react";
+import { NotificationCenter } from "./NotificationCenter";
 import { getNavigationForRole, NavGroup, NavItem } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 import { Badge, Button } from "@/components/ui";
@@ -59,15 +60,8 @@ export function AppSidebar({ onCloseMobile, className }: AppSidebarProps) {
             </span>
           </Link>
 
-          {/* Notification Button */}
-          <button
-            type="button"
-            aria-label="Notifikasi"
-            className="relative flex h-8 w-8 items-center justify-center rounded-[4px] text-[#5B6475] hover:bg-[#FAFBFC] hover:text-[#0E1422] transition-colors focus:outline-none focus:ring-1 focus:ring-[#2862E0]"
-          >
-            <Bell className="h-4 w-4" />
-            <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[#2862E0]" />
-          </button>
+          {/* Notification Inbox Center */}
+          <NotificationCenter />
         </div>
 
         {/* 2. User Account / Auth Section (Integrated in Sidebar) */}
@@ -208,12 +202,24 @@ export function AppSidebar({ onCloseMobile, className }: AppSidebarProps) {
       <div className="border-t border-[#E5E7EB] p-3 text-xs text-[#5B6475]">
         <div className="space-y-1">
           <Link
-            href="/#bantuan"
+            href={
+              role === "UMKM"
+                ? "/umkm/bantuan"
+                : role === "INDUSTRY"
+                  ? "/industri/bantuan"
+                  : role === "ADMIN"
+                    ? "/admin/bantuan"
+                    : "/#bantuan"
+            }
             onClick={onCloseMobile}
             className="flex items-center gap-2 rounded-[4px] px-2 py-1 text-xs text-[#5B6475] hover:bg-[#FAFBFC] hover:text-[#0E1422] transition-colors"
           >
             <HelpCircle className="h-3.5 w-3.5" />
-            <span>Pusat Bantuan & Panduan</span>
+            <span>
+              {role === "ADMIN"
+                ? "Kelola FAQ & Tiket Bug"
+                : "Pusat Bantuan, FAQ & Lapor Bug"}
+            </span>
           </Link>
           <div className="flex items-center justify-between px-2 pt-1 font-mono text-[10px] text-[#5B6475]">
             <span>SDG 9 Pengadaan Tekstil</span>

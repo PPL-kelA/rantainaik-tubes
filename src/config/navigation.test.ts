@@ -23,7 +23,7 @@ describe("Konfigurasi Navigasi Terpusat (R1)", () => {
     expect(titles).toContain("Profil & Portofolio");
     expect(titles).toContain("Cari RFQ");
     expect(titles).toContain("Penawaran Saya");
-    expect(titles).toContain("Dana & Escrow");
+    expect(titles).toContain("Order & Dana Escrow");
   });
 
   it("mengembalikan navigasi sesuai peran ADMIN", () => {
@@ -34,6 +34,7 @@ describe("Konfigurasi Navigasi Terpusat (R1)", () => {
     expect(titles).toContain("Verifikasi Akun & Dokumen");
     expect(titles).toContain("Mediasi Sengketa");
     expect(titles).toContain("Ledger Escrow");
+    expect(titles).toContain("Audit Log Sistem");
     expect(titles).toContain("Konfigurasi Master Data");
   });
 

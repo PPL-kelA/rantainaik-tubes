@@ -1,4 +1,5 @@
 import { audit } from "@/modules/audit/service";
+import { markQuotationsNeedsConfirmationOnAddendum } from "@/modules/quotations/repo";
 import * as repo from "./repo";
 import {
   validateRfq,
@@ -378,7 +379,9 @@ export async function createAddendum(
     },
   });
 
-  // Hook notifikasi dan penanda penawaran perlu konfirmasi (Tahap 10)
+  // Hook Q-07: tandai seluruh penawaran aktif menjadi NEEDS_CONFIRMATION
+  await markQuotationsNeedsConfirmationOnAddendum(data.rfqId);
+
   return addendum;
 }
 

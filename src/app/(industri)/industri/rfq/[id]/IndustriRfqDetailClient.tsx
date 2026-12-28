@@ -24,7 +24,9 @@ import { Button, StatusBadge } from "@/components/ui";
 import {
   answerQuestionAction,
   createAddendumAction,
+  inviteUmkmAction,
 } from "@/modules/rfq/actions";
+import type { RealCandidateSummary } from "@/modules/matching/service";
 
 export interface SerializedRfqItemSize {
   id: string;
@@ -119,16 +121,40 @@ interface IndustriRfqDetailClientProps {
   rfq: SerializedRfq;
   companyName: string;
   quotations: SerializedQuotationSummary[];
+  candidates?: RealCandidateSummary[];
 }
 
 export function IndustriRfqDetailClient({
   rfq,
   quotations,
+  candidates: initialCandidates = [],
 }: IndustriRfqDetailClientProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<
-    "spesifikasi" | "tanya-jawab" | "addendum" | "penawaran"
+    "spesifikasi" | "kandidat" | "tanya-jawab" | "addendum" | "penawaran"
   >("spesifikasi");
+  const [candidates, setCandidates] =
+    useState<RealCandidateSummary[]>(initialCandidates);
+  const [invitingOrgId, setInvitingOrgId] = useState<string | null>(null);
+  const [inviteNotice, setInviteNotice] = useState<string | null>(null);
+
+  const handleInviteCandidate = async (umkmOrgId: string, orgName: string) => {
+    setInvitingOrgId(umkmOrgId);
+    setInviteNotice(null);
+    const res = await inviteUmkmAction({ rfqId: rfq.id, umkmOrgId });
+    setInvitingOrgId(null);
+    if (!res.success) {
+      setInviteNotice(res.error || "Gagal mengirim undangan.");
+      return;
+    }
+    setCandidates((prev) =>
+      prev.map((c) =>
+        c.orgId === umkmOrgId ? { ...c, alreadyInvited: true } : c
+      )
+    );
+    setInviteNotice(`Undangan RFQ berhasil dikirim ke ${orgName}.`);
+    router.refresh();
+  };
 
   // State untuk Addendum Modal
   const [showAddendumModal, setShowAddendumModal] = useState(false);
@@ -400,6 +426,17 @@ export function IndustriRfqDetailClient({
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab("kandidat")}
+            className={`py-3.5 text-xs transition-colors border-b-2 font-medium whitespace-nowrap ${
+              activeTab === "kandidat"
+                ? "border-[#2862E0] text-[#0E1422] font-semibold"
+                : "border-transparent text-[#5B6475] hover:text-[#0E1422] hover:border-[#8B93A1]"
+            }`}
+          >
+            Kandidat UMKM ({candidates.length})
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab("penawaran")}
             className={`py-3.5 text-xs transition-colors border-b-2 font-medium whitespace-nowrap ${
               activeTab === "penawaran"
@@ -596,6 +633,109 @@ export function IndustriRfqDetailClient({
         </div>
       )}
 
+      {/* Tab 1B: Kandidat UMKM Berperingkat (T9 / Matching) */}
+      {activeTab === "kandidat" && (
+        <div className="p-6 sm:p-8 space-y-5">
+          <div>
+            <h2 className="font-heading text-base sm:text-lg font-semibold text-[#0E1422]">
+              Rekomendasi Kandidat UMKM Berperingkat ({candidates.length})
+            </h2>
+            <p className="text-xs text-[#5B6475] mt-0.5">
+              Peringkat dihitung berdasarkan kategori, kapasitas tersedia,
+              kesesuaian bahan &amp; dekorasi, lead time, lokasi, dan Readiness
+              Score.
+            </p>
+          </div>
+
+          {inviteNotice && (
+            <div className="rounded-[4px] border border-[#2862E0]/25 bg-[#EFF4FE] px-4 py-2.5 text-xs font-medium text-[#1E40AF]">
+              {inviteNotice}
+            </div>
+          )}
+
+          {candidates.length === 0 ? (
+            <div className="rounded-[4px] border border-[#E5E7EB] px-6 py-10 text-center text-xs text-[#5B6475]">
+              Belum ada mitra UMKM terverifikasi yang dapat diranking.
+            </div>
+          ) : (
+            <div className="divide-y divide-[#E5E7EB] rounded-[4px] border border-[#E5E7EB]">
+              {candidates.map((candidate, idx) => (
+                <div
+                  key={candidate.orgId}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 px-5 py-4 bg-white hover:bg-[#FAFBFC]"
+                >
+                  <div className="space-y-1.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-[11px] font-bold bg-[#0E1422] text-white px-2 py-0.5 rounded-[2px]">
+                        #{idx + 1}
+                      </span>
+                      <h3 className="font-heading text-sm font-semibold text-[#0E1422]">
+                        {candidate.orgName}
+                      </h3>
+                      <span className="font-mono text-xs font-semibold bg-[#EFF4FE] text-[#1D4ED8] border border-[#2862E0]/25 px-2 py-0.5 rounded-[2px]">
+                        Skor {candidate.score}/100
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#5B6475]">
+                      {candidate.city}, {candidate.province} · Kapasitas{" "}
+                      <strong className="font-mono text-[#0E1422]">
+                        {candidate.monthlyCapacity.toLocaleString("id-ID")} pcs/bln
+                      </strong>{" "}
+                      · Readiness{" "}
+                      <strong className="font-mono text-[#0E1422]">
+                        {candidate.readinessScore}/100
+                      </strong>
+                    </p>
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {candidate.reasons.map((reason) => (
+                        <span
+                          key={reason}
+                          className="font-mono text-[10px] font-medium bg-[#F0FDF4] text-[#15803D] border border-[#15803D]/20 px-2 py-0.5 rounded-[2px]"
+                        >
+                          {reason}
+                        </span>
+                      ))}
+                      {candidate.matchedLotNames.length > 0 && (
+                        <span className="font-mono text-[10px] font-semibold bg-[#EFF4FE] text-[#1D4ED8] px-2 py-0.5 rounded-[2px]">
+                          Cocok Lot: {candidate.matchedLotNames.join(", ")}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="shrink-0">
+                    {candidate.alreadyInvited ? (
+                      <span className="inline-flex items-center rounded-[4px] border border-[#15803D]/30 bg-[#F0FDF4] px-3 py-1.5 text-xs font-semibold text-[#15803D]">
+                        Sudah Diundang
+                      </span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        disabled={
+                          invitingOrgId === candidate.orgId ||
+                          rfq.status !== "OPEN"
+                        }
+                        onClick={() =>
+                          handleInviteCandidate(
+                            candidate.orgId,
+                            candidate.orgName
+                          )
+                        }
+                        className="rounded-[4px] text-xs font-semibold"
+                      >
+                        {invitingOrgId === candidate.orgId
+                          ? "Mengundang..."
+                          : "Undang ke RFQ"}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Tab 2: Penawaran Masuk (Khusus Industri) */}
       {activeTab === "penawaran" && (
         <div className="p-6 sm:p-8 space-y-6">
@@ -698,7 +838,7 @@ export function IndustriRfqDetailClient({
                     <div className="flex items-center gap-2">
                       <Button variant="secondary" size="sm" asChild>
                         <Link
-                          href={`/industri/penawaran?id=${quo.id}`}
+                          href={`/industri/penawaran?rfq=${rfq.rfqNumber}`}
                           className="text-xs rounded-[4px]"
                         >
                           Evaluasi & Negosiasi (BR-03)
@@ -706,7 +846,7 @@ export function IndustriRfqDetailClient({
                       </Button>
                       <Button variant="default" size="sm" asChild>
                         <Link
-                          href={`/industri/order?awardRfq=${rfq.id}&quotationId=${quo.id}`}
+                          href={`/industri/penawaran?rfq=${rfq.rfqNumber}`}
                           className="text-xs font-semibold rounded-[4px]"
                         >
                           Pilih Pemenang Tender

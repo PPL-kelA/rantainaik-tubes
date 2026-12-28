@@ -4,6 +4,7 @@ import { requireRole } from "@/modules/auth/rules";
 import { getIndustryOrder } from "@/modules/orders/repo";
 import { loadPlatformConfig } from "@/modules/admin/service";
 import { getBackupLots } from "@/modules/orders/lot-qc-service";
+import { listReviewsByOrderIds } from "@/modules/reviews/repo";
 import { OrderQcClient } from "./OrderQcClient";
 
 export const dynamic = "force-dynamic";
@@ -24,9 +25,10 @@ export default async function IndustriOrderDetailPage({
   if (!organizationId) notFound();
 
   const { id } = await params;
-  const [order, config] = await Promise.all([
+  const [order, config, orderReviews] = await Promise.all([
     getIndustryOrder(id, organizationId),
     loadPlatformConfig(),
+    listReviewsByOrderIds([id]),
   ]);
   if (!order) notFound();
   const backupLots = order.rfqLot ? await getBackupLots(order.rfqLot.id) : [];
@@ -35,6 +37,18 @@ export default async function IndustriOrderDetailPage({
   const rfqSizes = order.rfq.items.flatMap((item) =>
     item.sizes.map((size) => size.size)
   );
+  const orderedBySize: Record<string, number> = {};
+  if (order.rfqLot) {
+    for (const s of order.rfqLot.sizes) {
+      orderedBySize[s.size] = (orderedBySize[s.size] ?? 0) + s.quantity;
+    }
+  } else {
+    for (const item of order.rfq.items) {
+      for (const s of item.sizes) {
+        orderedBySize[s.size] = (orderedBySize[s.size] ?? 0) + s.quantity;
+      }
+    }
+  }
   const groupOrders =
     order.rfq.orderGroups[0]?.orders.map((subOrder) => ({
       id: subOrder.id,
@@ -88,12 +102,21 @@ export default async function IndustriOrderDetailPage({
           })),
         })),
         sizeNames: [...new Set([...lotSizes, ...rfqSizes])],
+        orderedBySize,
         groupOrders,
         isLot: order.orderGroupId !== null,
         backupLots,
         activeDisputeId: order.disputes[0]?.id ?? null,
         cancellationFeePercent: config.params.cancellationFeePercent,
         commissionPercent: config.params.commissionPercent,
+        reviews: orderReviews.map((rev) => ({
+          id: rev.id,
+          reviewerRole: rev.reviewerRole,
+          reviewerName: rev.reviewerOrg.name,
+          rating: rev.rating,
+          comment: rev.comment,
+          createdAt: rev.createdAt.toISOString(),
+        })),
       }}
     />
   );

@@ -365,6 +365,7 @@ export default async function IndustriDashboardPage({
             <div className="space-y-3">
               {escrowOrders.map((order) => {
                 const balance = Number(order.escrowAccount?.balance ?? 0);
+                const contractTotal = Number(order.totalAmount ?? 0);
                 return (
                   <div
                     key={order.id}
@@ -381,13 +382,13 @@ export default async function IndustriDashboardPage({
                     <div className="flex justify-between border-b border-[#E5E7EB] pb-2 text-[#5B6475]">
                       <span>Tahap 1 (Bahan Tiba 30%):</span>
                       <span className="font-mono font-semibold tabular-nums text-[#0E1422]">
-                        Rp{Math.round(balance * 0.3).toLocaleString("id-ID")}
+                        Rp{Math.round(contractTotal * 0.3).toLocaleString("id-ID")}
                       </span>
                     </div>
                     <div className="flex justify-between text-[#5B6475]">
                       <span>Tahap 2 (Lolos QC 70%):</span>
                       <span className="font-mono font-semibold tabular-nums text-[#0E1422]">
-                        Rp{Math.round(balance * 0.7).toLocaleString("id-ID")}
+                        Rp{Math.round(contractTotal * 0.7).toLocaleString("id-ID")}
                       </span>
                     </div>
                   </div>

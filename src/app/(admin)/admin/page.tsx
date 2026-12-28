@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { listUsersForAdmin } from "@/modules/auth/service";
 import { listVerificationQueue } from "@/modules/documents/repo";
+import { db } from "@/lib/db";
 import {
   loadScoringConfig,
   loadPlatformConfig,
@@ -52,6 +53,11 @@ export default async function AdminDashboardPage() {
     rawServices,
     rawCertifications,
     rawRules,
+    activeRfqCount,
+    completedOrderCount,
+    openDisputeCount,
+    escrowHeldAgg,
+    feeLedgerAgg,
   ] = await Promise.all([
     listUsersForAdmin(),
     listVerificationQueue(),
@@ -61,7 +67,18 @@ export default async function AdminDashboardPage() {
     listProductionServices(),
     listCertifications(),
     listRecommendationRules(),
+    db.rfq.count({ where: { status: { in: ["OPEN", "EVALUATING", "SAMPLING"] } } }),
+    db.order.count({ where: { status: "COMPLETED" } }),
+    db.dispute.count({ where: { status: { not: "RESOLVED" } } }),
+    db.escrowAccount.aggregate({ _sum: { balance: true } }),
+    db.escrowLedgerEntry.aggregate({
+      where: { type: "FEE" },
+      _sum: { amount: true },
+    }),
   ]);
+
+  const escrowHeldTotal = Number(escrowHeldAgg._sum.balance ?? 0);
+  const platformFeeTotal = Number(feeLedgerAgg._sum.amount ?? 0);
 
   const serializedUsers = rawUsers.map((u) => ({
     ...u,
@@ -204,15 +221,57 @@ export default async function AdminDashboardPage() {
 
         <div className="p-6">
           <div className="flex items-center justify-between text-[#5B6475]">
-            <span className="text-xs font-medium">Status Escrow</span>
+            <span className="text-xs font-medium">Status Escrow & Sengketa</span>
             <Scale className="h-4 w-4 text-[#2862E0]" />
           </div>
           <p className="mt-2 font-mono text-2xl font-bold text-[#0E1422]">
-            Normal
+            {openDisputeCount > 0 ? `${openDisputeCount} Sengketa` : "Normal"}
           </p>
-          <span className="text-[11px] font-mono font-medium text-[#2862E0]">
-            0 sengketa tertahan
+          <span
+            className={`text-[11px] font-mono font-medium ${
+              openDisputeCount > 0 ? "text-[#B91C1C]" : "text-[#2862E0]"
+            }`}
+          >
+            {openDisputeCount} sengketa tertahan · {activeRfqCount} RFQ aktif
           </span>
+        </div>
+      </div>
+
+      {/* 3b. Laporan Ringkas Admin (FR-09) */}
+      <div className="border-b border-[#E5E7EB] bg-[#FAFBFC]">
+        <div className="flex items-center justify-between border-b border-[#E5E7EB] px-6 py-2.5 bg-white">
+          <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#0E1422]">
+            Laporan Ringkasan Admin (FR-09)
+          </h2>
+          <span className="font-mono text-[10px] text-[#5B6475]">
+            Data langsung dari database
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#E5E7EB]">
+          <div className="px-6 py-4">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5B6475]">
+              Dana Escrow Tertahan
+            </span>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[#0E1422]">
+              Rp{escrowHeldTotal.toLocaleString("id-ID")}
+            </p>
+          </div>
+          <div className="px-6 py-4">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5B6475]">
+              Total Komisi Platform Tercatat
+            </span>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[#15803D]">
+              Rp{platformFeeTotal.toLocaleString("id-ID")}
+            </p>
+          </div>
+          <div className="px-6 py-4">
+            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5B6475]">
+              Order Selesai & RFQ Aktif
+            </span>
+            <p className="mt-1 font-mono text-lg font-bold tabular-nums text-[#0E1422]">
+              {completedOrderCount} order selesai · {activeRfqCount} RFQ aktif
+            </p>
+          </div>
         </div>
       </div>
 

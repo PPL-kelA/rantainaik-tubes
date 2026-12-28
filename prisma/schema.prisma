@@ -106,6 +106,8 @@ model Organization {
   quotations         Quotation[]          @relation("UmkmQuotations")
   wonOrders          Order[]              @relation("UmkmOrders")
   payoutAccounts     PayoutAccount[]
+  reviewsGiven       Review[]             @relation("ReviewsGiven")
+  reviewsReceived    Review[]             @relation("ReviewsReceived")
 
   @@map("organizations")
 }
@@ -900,6 +902,7 @@ model Order {
   escrowAccount EscrowAccount?
   qcRecords     QcRecord[]
   disputes      Dispute[]
+  reviews       Review[]
 
   @@unique([rfqId, quotationId, rfqLotId])
   @@index([rfqId])
@@ -1066,4 +1069,90 @@ model PayoutAccount {
 
   @@index([organizationId])
   @@map("payout_accounts")
+}
+
+model Review {
+  id            String   @id @default(cuid())
+  orderId       String   @map("order_id")
+  reviewerOrgId String   @map("reviewer_org_id")
+  revieweeOrgId String   @map("reviewee_org_id")
+  reviewerRole  Role     @map("reviewer_role")
+  rating        Int
+  comment       String?  @db.Text
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  reviewerOrg Organization @relation("ReviewsGiven", fields: [reviewerOrgId], references: [id], onDelete: Cascade)
+  revieweeOrg Organization @relation("ReviewsReceived", fields: [revieweeOrgId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, reviewerOrgId])
+  @@index([revieweeOrgId])
+  @@map("reviews")
+}
+
+enum HelpRoleScope {
+  UMKM
+  INDUSTRY
+  BOTH
+}
+
+enum BugSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum BugStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+model HelpEntry {
+  id             String        @id @default(cuid())
+  ruleCode       String        @unique @map("rule_code")
+  title          String
+  category       String
+  roleScope      HelpRoleScope @default(BOTH) @map("role_scope")
+  summary        String        @db.Text
+  ruleDetail     String        @map("rule_detail") @db.Text
+  steps          Json
+  expectedResult String        @map("expected_result") @db.Text
+  whatIfs        Json          @map("what_ifs")
+  relatedCodes   String[]      @default([]) @map("related_codes")
+  routeHref      String?       @map("route_href")
+  sortOrder      Int           @default(0) @map("sort_order")
+  updatedBy      String?       @map("updated_by")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  @@index([roleScope, category])
+  @@map("help_entries")
+}
+
+model BugReport {
+  id               String      @id @default(cuid())
+  ticketNumber     String      @unique @map("ticket_number")
+  reporterUserId   String      @map("reporter_user_id")
+  reporterOrgId    String?     @map("reporter_org_id")
+  reporterRole     Role        @map("reporter_role")
+  reporterEmail    String      @map("reporter_email")
+  title            String
+  feature          String
+  pageUrl          String?     @map("page_url")
+  relatedRuleCode  String?     @map("related_rule_code")
+  severity         BugSeverity @default(MEDIUM)
+  stepsToReproduce String      @map("steps_to_reproduce") @db.Text
+  expectedBehavior String      @map("expected_behavior") @db.Text
+  actualBehavior   String      @map("actual_behavior") @db.Text
+  status           BugStatus   @default(OPEN)
+  adminNote        String?     @map("admin_note") @db.Text
+  createdAt        DateTime    @default(now()) @map("created_at")
+  updatedAt        DateTime    @updatedAt @map("updated_at")
+
+  @@index([reporterUserId])
+  @@index([status, severity])
+  @@map("bug_reports")
 }

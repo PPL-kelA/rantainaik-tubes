@@ -153,7 +153,11 @@ export async function cancelFailedLotInDb(input: {
         },
       },
     });
-    return { orderId: order.id, refundAmount: account.balance };
+    return {
+      orderId: order.id,
+      supplierOrgId: order.umkmOrgId,
+      refundAmount: account.balance,
+    };
   });
 }
 
@@ -273,7 +277,12 @@ export async function acceptPartialLotInDb(input: {
         } as Prisma.InputJsonObject,
       },
     });
-    return { ...settlement, commission, payout };
+    return {
+      ...settlement,
+      commission,
+      payout,
+      supplierOrgId: order.umkmOrgId,
+    };
   });
 }
 
@@ -393,7 +402,11 @@ export async function activateBackupLotInDb(input: {
         },
       },
     });
-    return { failedOrderId: order.id, replacementOrderId: replacement.id };
+    return {
+      failedOrderId: order.id,
+      failedSupplierOrgId: order.umkmOrgId,
+      replacementOrderId: replacement.id,
+    };
   });
 }
 

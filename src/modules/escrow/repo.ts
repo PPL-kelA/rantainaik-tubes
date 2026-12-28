@@ -137,6 +137,109 @@ export async function fundEscrowInDb(input: {
   });
 }
 
+export async function getPayoutAccount(organizationId: string) {
+  return db.payoutAccount.findFirst({ where: { organizationId } });
+}
+
+export async function releaseStageOneInDb(input: {
+  orderId: string;
+  commissionPercent: number;
+  actorId?: string | null;
+}) {
+  return db.$transaction(async (tx) => {
+    const order = await tx.order.findUnique({
+      where: { id: input.orderId },
+      include: {
+        escrowAccount: true,
+        milestones: { orderBy: { sequence: "asc" } },
+      },
+    });
+    if (!order?.escrowAccount) {
+      throw new Error("Escrow account tidak ditemukan");
+    }
+    if (order.escrowStatus === "DISPUTED") {
+      throw new Error("Dana escrow sedang dibekukan karena sengketa");
+    }
+    if (order.escrowStatus !== "FUNDED") {
+      throw new Error(
+        `Rilis tahap 1 hanya dapat dilakukan saat dana berstatus FUNDED (saat ini: ${order.escrowStatus})`
+      );
+    }
+
+    const stage1Gross = (order.totalAmount * BigInt(30)) / BigInt(100);
+    if (stage1Gross <= BigInt(0) || order.escrowAccount.balance < stage1Gross) {
+      throw new Error("Saldo escrow tidak mencukupi untuk rilis tahap 1 (30%)");
+    }
+
+    const commission =
+      (stage1Gross * BigInt(input.commissionPercent)) / BigInt(100);
+    const payout = stage1Gross - commission;
+    const balanceBefore = order.escrowAccount.balance;
+    const balanceAfter = balanceBefore - stage1Gross;
+
+    // Claim secara atomik agar idempoten
+    const claimed = await tx.order.updateMany({
+      where: {
+        id: input.orderId,
+        escrowStatus: "FUNDED",
+        status: { in: ["CONFIRMED", "MATERIAL_READY"] },
+      },
+      data: { status: "MATERIAL_READY", escrowStatus: "PARTIALLY_RELEASED" },
+    });
+    if (claimed.count !== 1) {
+      throw new Error("Order sedang diproses atau sudah dirilis tahap 1");
+    }
+
+    await tx.escrowLedgerEntry.createMany({
+      data: [
+        {
+          escrowAccountId: order.escrowAccount.id,
+          type: "RELEASE",
+          amount: payout,
+          balanceBefore,
+          balanceAfter: balanceBefore - payout,
+          referenceId: `stage1:${input.orderId}`,
+          idempotencyKey: `stage1-release:${input.orderId}`,
+          createdBy: input.actorId ?? null,
+        },
+        {
+          escrowAccountId: order.escrowAccount.id,
+          type: "FEE",
+          amount: commission,
+          balanceBefore: balanceBefore - payout,
+          balanceAfter,
+          referenceId: `stage1:${input.orderId}`,
+          idempotencyKey: `stage1-fee:${input.orderId}`,
+          createdBy: input.actorId ?? null,
+        },
+      ],
+      skipDuplicates: true,
+    });
+
+    await tx.escrowAccount.update({
+      where: { id: order.escrowAccount.id },
+      data: { balance: balanceAfter },
+    });
+
+    const firstMilestone = order.milestones.find(
+      (m) => m.stage === "BAHAN_TIBA"
+    );
+    if (firstMilestone) {
+      await tx.orderMilestone.update({
+        where: { id: firstMilestone.id },
+        data: { status: "RELEASED", completedAt: new Date() },
+      });
+    }
+
+    return {
+      grossAmount: stage1Gross,
+      commission,
+      payout,
+      remainingBalance: balanceAfter,
+    };
+  });
+}
+
 export async function upsertPayoutAccount(
   organizationId: string,
   input: { bank: string; accountNumber: string; ownerName: string }
