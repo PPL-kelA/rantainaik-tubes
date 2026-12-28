@@ -263,6 +263,8 @@ export async function createAddendumAction(rawInput: unknown) {
 
     revalidatePath(`/industri/rfq/${parsed.rfqId}`);
     revalidatePath(`/umkm/rfq/${parsed.rfqId}`);
+    revalidatePath("/umkm/penawaran");
+    revalidatePath("/industri/penawaran");
 
     return { success: true, addendumNumber: addendum.addendumNumber };
   } catch (err: unknown) {

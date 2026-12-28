@@ -193,3 +193,23 @@ export function canReadQuotation(params: {
   }
   return false;
 }
+
+/**
+ * Helper waktu untuk Server Component (menghindari Date.now() langsung saat render).
+ */
+export function getQuotationTimingInfo(
+  quotationDeadline: Date,
+  targetDeliveryDate?: Date
+) {
+  const nowMs = Date.now();
+  const isDeadlinePassed = nowMs > quotationDeadline.getTime();
+  const targetLeadTimeDays = targetDeliveryDate
+    ? Math.max(
+        1,
+        Math.ceil(
+          (targetDeliveryDate.getTime() - nowMs) / (24 * 60 * 60 * 1000)
+        )
+      )
+    : 1;
+  return { isDeadlinePassed, targetLeadTimeDays };
+}

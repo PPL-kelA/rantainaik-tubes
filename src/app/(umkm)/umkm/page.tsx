@@ -8,6 +8,12 @@ import { listUmkmOrders } from "@/modules/orders/repo";
 import { listUmkmQuotations } from "@/modules/quotations/repo";
 import { getOrganizationCapabilitiesSummary } from "@/modules/organizations/repo";
 import { getReadinessDashboardData } from "@/modules/readiness/service";
+import { listRfqs } from "@/modules/rfq/repo";
+import { getUmkmFullProfile } from "@/modules/capabilities/service";
+import { computeRealMatchScore } from "@/modules/matching/service";
+import { getQuotationTimingInfo } from "@/modules/quotations/rules";
+import { getUmkmActiveCapacityCommitment } from "@/modules/quotations/repo";
+import { getUserOrganization } from "@/modules/organizations/service";
 
 export const dynamic = "force-dynamic";
 
@@ -27,12 +33,25 @@ export default async function UmkmDashboardPage() {
   const isVerified = session.user.status === "VERIFIED";
   const orgId = session.user.organizationId || "";
 
-  const [orders, quotations, capabilities, readiness] = orgId
+  const [
+    orders,
+    quotations,
+    capabilities,
+    readiness,
+    openRfqs,
+    fullProfile,
+    activeCommitment,
+    umkmOrg,
+  ] = orgId
     ? await Promise.all([
         listUmkmOrders(orgId),
         listUmkmQuotations(orgId),
         getOrganizationCapabilitiesSummary(orgId),
         getReadinessDashboardData(orgId),
+        listRfqs({ statuses: ["OPEN"], visibility: "TERBUKA" }),
+        getUmkmFullProfile(orgId),
+        getUmkmActiveCapacityCommitment(orgId),
+        getUserOrganization(session.user.id),
       ])
     : [
         [],
@@ -55,7 +74,81 @@ export default async function UmkmDashboardPage() {
           recommendations: [],
           calculatedAt: new Date().toISOString(),
         } as unknown as Awaited<ReturnType<typeof getReadinessDashboardData>>,
+        [],
+        { capabilities: [] },
+        0,
+        null,
       ];
+
+  const monthlyCapacity = fullProfile.capabilities.reduce(
+    (sum, c) => sum + (c.monthlyCapacity ?? 0),
+    0
+  );
+  const leadTimeDays =
+    fullProfile.capabilities.length > 0
+      ? Math.min(...fullProfile.capabilities.map((c) => c.leadTimeDays))
+      : 21;
+  const capabilityTexts = fullProfile.capabilities.flatMap((c) => [
+    c.category?.name ?? "",
+    c.category?.slug ?? "",
+    ...c.services,
+  ]);
+  const materials = fullProfile.capabilities.flatMap((c) => c.materials);
+  const decorations = fullProfile.capabilities.flatMap((c) => c.decorations);
+
+  const recommendedRfqs = openRfqs
+    .map((rfq) => {
+      const totalQuantity = rfq.items.reduce(
+        (sum, item) => sum + (item.totalQuantity || 0),
+        0
+      );
+      const { targetLeadTimeDays } = getQuotationTimingInfo(
+        rfq.quotationDeadline,
+        rfq.targetDeliveryDate
+      );
+      const match = computeRealMatchScore({
+        rfqCategoryType: rfq.categoryType,
+        rfqTotalQty: totalQuantity,
+        rfqDeliveryLocation: rfq.deliveryLocation,
+        rfqFabrics: rfq.items.map((it) => it.fabricType),
+        rfqDecorations: rfq.items
+          .map((it) => it.decorationType)
+          .filter((d): d is string => Boolean(d)),
+        rfqTargetLeadTimeDays: targetLeadTimeDays,
+        orgCity: umkmOrg?.city ?? "",
+        orgProvince: umkmOrg?.province ?? "",
+        readinessScore: readiness.snapshot.totalScore ?? 0,
+        monthlyCapacity,
+        activeCommitment,
+        leadTimeDays,
+        capabilityTexts,
+        materials,
+        decorations,
+      });
+      return {
+        id: rfq.id,
+        rfqNumber: rfq.rfqNumber,
+        title: rfq.title,
+        categoryType: rfq.categoryType,
+        allocationMode: rfq.allocationMode,
+        itemCount: rfq.items.length,
+        totalQuantity,
+        fabrics: Array.from(new Set(rfq.items.map((it) => it.fabricType))),
+        decorations: Array.from(
+          new Set(
+            rfq.items
+              .map((it) => it.decorationType)
+              .filter((d): d is string => Boolean(d))
+          )
+        ),
+        budget: rfq.hideBudget ? null : rfq.indicativeBudget,
+        deadline: rfq.quotationDeadline,
+        buyerName: rfq.industryOrg?.name ?? "Perusahaan Industri",
+        buyerCity: rfq.industryOrg?.city ?? "",
+        matchScore: match.score,
+      };
+    })
+    .sort((a, b) => b.matchScore - a.matchScore);
 
   const activeOrders = orders.filter(
     (o) => !["COMPLETED", "CANCELLED", "FAILED"].includes(o.status)
@@ -244,135 +337,109 @@ export default async function UmkmDashboardPage() {
               variant="info"
               className="font-mono text-[11px] rounded-[2px]"
             >
-              2 RFQ Tersedia
+              {recommendedRfqs.length} RFQ Tersedia
             </StatusBadge>
           </div>
 
           <div className="divide-y divide-[#E5E7EB]">
-            {/* Card RFQ 1 - px-6 py-5 */}
-            <div className="px-6 py-5 space-y-3.5 transition-colors hover:bg-[#FAFBFC]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-[11px] text-[#5B6475]">
-                  Diposting 2 jam lalu · Seragam Kerja · Alokasi Tunggal
-                </span>
-                <StatusBadge
-                  variant="success"
-                  dot
-                  className="font-mono text-[11px] rounded-[2px]"
-                >
-                  Kecocokan 86%
-                </StatusBadge>
-              </div>
-
-              <h3 className="font-heading text-base font-semibold text-[#0E1422] hover:text-[#2862E0] transition-colors">
-                <Link href="/umkm/rfq/RFQ-0007">
-                  RFQ-0007: Seragam Karyawan Kantor 2027 (Kemeja & Rompi)
-                </Link>
-              </h3>
-
-              <p className="text-xs text-[#5B6475] leading-relaxed">
-                Total 300 pcs · 2 item · Katun TC 140 gsm & Drill 240 gsm ·
-                Bordir & Sablon · Anggaran{" "}
-                <span className="font-mono font-medium text-[#0E1422]">
-                  Rp30.000.000 - Rp35.000.000
-                </span>
-              </p>
-
-              {/* Tags: Strictly Square rounded-[2px], No Pill, No Stroke */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="bg-[#F1F3F5] text-[#374151] px-2 py-0.5 font-mono text-[11px] rounded-[2px]">
-                  Kemeja Kerja
-                </span>
-                <span className="bg-[#F1F3F5] text-[#374151] px-2 py-0.5 font-mono text-[11px] rounded-[2px]">
-                  Katun TC
-                </span>
-                <span className="bg-[#F1F3F5] text-[#374151] px-2 py-0.5 font-mono text-[11px] rounded-[2px]">
-                  Bordir Dada
-                </span>
-                <span className="bg-[#F1F3F5] text-[#374151] px-2 py-0.5 font-mono text-[11px] rounded-[2px]">
-                  Full Package
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-[#5B6475]">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-[#0E1422]">
-                    PT Nusantara Logistik
-                  </span>
-                  <span>·</span>
-                  <span className="text-[#15803D] font-medium">
-                    ★ 4.9 (Didanai 100%)
-                  </span>
-                </div>
-                <Button variant="default" size="sm" asChild>
-                  <Link
-                    href="/umkm/rfq/RFQ-0007"
-                    className="flex items-center gap-1 font-semibold rounded-[4px]"
-                  >
-                    Buka Spesifikasi & Q&A
-                    <ArrowRight className="h-3.5 w-3.5" />
+            {recommendedRfqs.length === 0 ? (
+              <div className="px-6 py-12 text-center text-xs text-[#5B6475] space-y-3">
+                <p>Belum ada RFQ terbuka saat ini.</p>
+                <Button variant="secondary" size="sm" asChild>
+                  <Link href="/umkm/rfq" className="rounded-[4px]">
+                    Buka Katalog RFQ
                   </Link>
                 </Button>
               </div>
-            </div>
-
-            {/* Card RFQ 2 - px-6 py-5 */}
-            <div className="px-6 py-5 space-y-3.5 transition-colors hover:bg-[#FAFBFC]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-[11px] text-[#5B6475]">
-                  Diposting 1 hari lalu · Merchandise Promosi · Mode LOT (4 Lot
-                  x 50 pcs)
-                </span>
-                <StatusBadge
-                  variant="info"
-                  className="font-mono text-[11px] rounded-[2px]"
+            ) : (
+              recommendedRfqs.slice(0, 5).map((rfq) => (
+                <div
+                  key={rfq.id}
+                  className="px-6 py-5 space-y-3.5 transition-colors hover:bg-[#FAFBFC]"
                 >
-                  Kecocokan 81% (Lot B & D)
-                </StatusBadge>
-              </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] text-[#5B6475]">
+                      Tenggat{" "}
+                      {new Date(rfq.deadline).toLocaleDateString("id-ID", {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                      })}{" "}
+                      · {rfq.categoryType} · Mode {rfq.allocationMode}
+                    </span>
+                    <StatusBadge
+                      variant={rfq.matchScore >= 60 ? "success" : "info"}
+                      dot={rfq.matchScore >= 60}
+                      className="font-mono text-[11px] rounded-[2px]"
+                    >
+                      Kecocokan {rfq.matchScore}%
+                    </StatusBadge>
+                  </div>
 
-              <h3 className="font-heading text-base font-semibold text-[#0E1422] hover:text-[#2862E0] transition-colors">
-                RFQ-0008: Kemeja Seragam Panitia Event Nasional
-              </h3>
+                  <h3 className="font-heading text-base font-semibold text-[#0E1422] hover:text-[#2862E0] transition-colors">
+                    <Link href={`/umkm/rfq/${rfq.rfqNumber}`}>
+                      {rfq.rfqNumber}: {rfq.title}
+                    </Link>
+                  </h3>
 
-              <p className="text-xs text-[#5B6475] leading-relaxed">
-                Total 200 pcs dibagi 4 lot @ 50 pcs · Maksimal 1 lot per UMKM ·
-                Toleransi ±1 cm · AQL 2.5
-              </p>
+                  <p className="text-xs text-[#5B6475] leading-relaxed">
+                    Total {rfq.totalQuantity.toLocaleString("id-ID")} pcs ·{" "}
+                    {rfq.itemCount} item
+                    {rfq.fabrics.length > 0
+                      ? ` · ${rfq.fabrics.join(", ")}`
+                      : ""}
+                    {rfq.budget != null ? (
+                      <>
+                        {" · Anggaran "}
+                        <span className="font-mono font-medium text-[#0E1422]">
+                          Rp{Number(rfq.budget).toLocaleString("id-ID")}
+                        </span>
+                      </>
+                    ) : null}
+                  </p>
 
-              {/* Tags: Strictly Square rounded-[2px], No Pill, No Stroke */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="bg-[#F1F3F5] text-[#374151] px-2 py-0.5 font-mono text-[11px] rounded-[2px]">
-                  Split Award Lot
-                </span>
-                <span className="bg-[#F1F3F5] text-[#374151] px-2 py-0.5 font-mono text-[11px] rounded-[2px]">
-                  Standar Golden Sample
-                </span>
-              </div>
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                    <span className="bg-[#F1F3F5] text-[#374151] px-2 py-0.5 font-mono text-[11px] rounded-[2px]">
+                      {rfq.categoryType}
+                    </span>
+                    <span className="bg-[#F1F3F5] text-[#374151] px-2 py-0.5 font-mono text-[11px] rounded-[2px]">
+                      Mode {rfq.allocationMode}
+                    </span>
+                    {rfq.decorations.slice(0, 2).map((dec) => (
+                      <span
+                        key={dec}
+                        className="bg-[#F1F3F5] text-[#374151] px-2 py-0.5 font-mono text-[11px] rounded-[2px]"
+                      >
+                        {dec}
+                      </span>
+                    ))}
+                  </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-[#5B6475]">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-[#0E1422]">
-                    Studio Rimba
-                  </span>
-                  <span>·</span>
-                  <span className="text-[#15803D] font-medium">
-                    ★ 5.0 (Jakarta)
-                  </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-[#5B6475]">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-[#0E1422]">
+                        {rfq.buyerName}
+                      </span>
+                      {rfq.buyerCity && (
+                        <>
+                          <span>·</span>
+                          <span>{rfq.buyerCity}</span>
+                        </>
+                      )}
+                    </div>
+                    <Button variant="default" size="sm" asChild>
+                      <Link
+                        href={`/umkm/rfq/${rfq.rfqNumber}`}
+                        className="flex items-center gap-1 font-semibold rounded-[4px]"
+                      >
+                        Buka Spesifikasi & Q&A
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </Button>
+                  </div>
                 </div>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={!isVerified}
-                  className="flex items-center gap-1 rounded-[4px]"
-                >
-                  {isVerified
-                    ? "Tawar Lot Tertentu"
-                    : "Terkunci (Butuh VERIFIED)"}
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </div>
+              ))
+            )}
           </div>
         </div>
 

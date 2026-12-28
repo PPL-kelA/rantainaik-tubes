@@ -1,6 +1,8 @@
 "use server";
 
 import { auth } from "@/lib/auth";
+import { toUserMessage } from "@/lib/errors";
+import { audit } from "@/modules/audit/service";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import * as repo from "./evaluation-repo";
@@ -32,11 +34,33 @@ const submitSampleSchema = z.object({
 const decideSampleSchema = z.object({
   sampleRequestId: z.string().min(1),
   decision: z.enum(["APPROVED", "REJECTED"]),
-  decisionNote: z.string().trim().min(1),
+  decisionNote: z.string().trim().min(1, "Catatan/alasan keputusan wajib diisi"),
   materialScore: z.coerce.number().int().min(1).max(5),
   workmanshipScore: z.coerce.number().int().min(1).max(5),
   sizeScore: z.coerce.number().int().min(1).max(5),
   finishingScore: z.coerce.number().int().min(1).max(5),
+});
+
+const requestRevisionSchema = z.object({
+  rfqId: z.string().min(1),
+  quotationId: z.string().min(1),
+  revisionNote: z
+    .string()
+    .trim()
+    .min(5, "Catatan revisi minimal 5 karakter")
+    .max(1000),
+});
+
+const rejectQuotationSchema = z.object({
+  rfqId: z.string().min(1),
+  quotationId: z.string().min(1),
+});
+
+const requestSampleSchema = z.object({
+  rfqId: z.string().min(1),
+  rfqLotId: z.string().nullable().optional(),
+  quotationId: z.string().min(1),
+  deadlineDays: z.coerce.number().int().min(1).max(30).default(7),
 });
 
 export async function toggleShortlistAction(rawInput: unknown) {
@@ -127,11 +151,12 @@ export async function setLotAwardAction(rawInput: unknown) {
       return { success: false, error: "Lot tidak ditemukan pada RFQ ini" };
     }
 
-    const existingWinners = input.rfqLotId
-      ? await repo.countLotWinners(input.rfqLotId, quote.umkmOrgId)
-      : 0;
+    const existingWinners =
+      rfq.allocationMode === "LOT"
+        ? await repo.countUmkmWonLotsInRfq(input.rfqId, quote.umkmOrgId)
+        : await repo.countRfqWonQuotations(input.rfqId);
     const sample = quote.sampleRequests.find(
-      (item) => item.rfqLotId === input.rfqLotId
+      (item) => (item.rfqLotId ?? null) === (input.rfqLotId ?? null)
     );
     const validation = validateLotAward({
       allocationMode: rfq.allocationMode,
@@ -164,12 +189,286 @@ export async function setLotAwardAction(rawInput: unknown) {
     }
     revalidatePath("/industri/penawaran");
     revalidatePath(`/industri/rfq/${input.rfqId}`);
+    revalidatePath("/industri/order");
+    revalidatePath("/umkm/penawaran");
+    revalidatePath("/umkm/order");
     return { success: true };
   } catch (error) {
     return {
       success: false,
-      error:
-        error instanceof Error ? error.message : "Gagal menetapkan pemenang",
+      error: toUserMessage(error, "Gagal menetapkan pemenang"),
+    };
+  }
+}
+
+export async function publishOrderFromAwardAction(rfqId: string) {
+  try {
+    const session = await auth();
+    if (session?.user?.role !== "INDUSTRY" || !session.user.organizationId) {
+      return {
+        success: false,
+        error: "Hanya industri pemilik RFQ yang dapat menerbitkan PO / Order",
+      };
+    }
+
+    const rfq = await repo.getIndustryRfqForEvaluation(
+      rfqId,
+      session.user.organizationId
+    );
+    if (!rfq) {
+      return {
+        success: false,
+        error: "RFQ tidak ditemukan atau bukan milik industri ini",
+      };
+    }
+
+    const order = await createOrderFromWinners(rfqId, session.user.id);
+    revalidatePath("/industri/penawaran");
+    revalidatePath("/industri/order");
+    revalidatePath(`/industri/rfq/${rfqId}`);
+    revalidatePath("/umkm/order");
+    revalidatePath("/umkm/penawaran");
+    return { success: true, orderId: order.id };
+  } catch (error) {
+    return {
+      success: false,
+      error: toUserMessage(error, "Gagal menerbitkan PO / Order"),
+    };
+  }
+}
+
+export async function requestRevisionAction(rawInput: unknown) {
+  try {
+    const session = await auth();
+    if (session?.user?.role !== "INDUSTRY" || !session.user.organizationId) {
+      return {
+        success: false,
+        error: "Hanya industri pemilik RFQ yang dapat meminta revisi",
+      };
+    }
+
+    const input = requestRevisionSchema.parse(rawInput);
+    const rfq = await repo.getIndustryRfqForEvaluation(
+      input.rfqId,
+      session.user.organizationId
+    );
+    if (!rfq) {
+      return {
+        success: false,
+        error: "RFQ tidak ditemukan atau bukan milik industri ini",
+      };
+    }
+
+    const quotations = await repo.listIndustryEvaluationQuotations(
+      session.user.organizationId,
+      input.rfqId
+    );
+    const quote = quotations.find((item) => item.id === input.quotationId);
+    if (!quote) {
+      return {
+        success: false,
+        error: "Penawaran tidak ditemukan pada RFQ ini",
+      };
+    }
+
+    // BR-03: maksimal 1 putaran revisi per penawaran
+    const prevTerms =
+      quote.requestedTerms && typeof quote.requestedTerms === "object"
+        ? (quote.requestedTerms as Record<string, unknown>)
+        : null;
+    if (prevTerms?.revisionRequestedAt || quote.version > 1) {
+      return {
+        success: false,
+        error:
+          "Permintaan revisi hanya diperbolehkan 1 putaran per penawaran (BR-03)",
+      };
+    }
+
+    if (
+      !["SUBMITTED", "SHORTLISTED", "NEEDS_CONFIRMATION"].includes(quote.status)
+    ) {
+      return {
+        success: false,
+        error: `Penawaran berstatus ${quote.status} tidak dapat diminta revisi`,
+      };
+    }
+
+    const revisionDueAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    await repo.requestQuotationRevision({
+      quotationId: input.quotationId,
+      revisionNote: input.revisionNote,
+      revisionDueAt,
+    });
+
+    await audit({
+      entity: "Quotation",
+      entityId: input.quotationId,
+      action: "QUOTATION_REVISION_REQUESTED",
+      actorId: session.user.id,
+      details: {
+        rfqId: input.rfqId,
+        revisionNote: input.revisionNote,
+        revisionDueAt: revisionDueAt.toISOString(),
+      },
+    });
+
+    revalidatePath("/industri/penawaran");
+    revalidatePath(`/industri/rfq/${input.rfqId}`);
+    revalidatePath("/umkm/penawaran");
+    return {
+      success: true,
+      revisionDueAt: revisionDueAt.toISOString(),
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: toUserMessage(error, "Gagal mengirim permintaan revisi"),
+    };
+  }
+}
+
+export async function rejectQuotationAction(rawInput: unknown) {
+  try {
+    const session = await auth();
+    if (session?.user?.role !== "INDUSTRY" || !session.user.organizationId) {
+      return {
+        success: false,
+        error: "Hanya industri pemilik RFQ yang dapat menolak penawaran",
+      };
+    }
+
+    const input = rejectQuotationSchema.parse(rawInput);
+    const rfq = await repo.getIndustryRfqForEvaluation(
+      input.rfqId,
+      session.user.organizationId
+    );
+    if (!rfq) {
+      return {
+        success: false,
+        error: "RFQ tidak ditemukan atau bukan milik industri ini",
+      };
+    }
+
+    const quotations = await repo.listIndustryEvaluationQuotations(
+      session.user.organizationId,
+      input.rfqId
+    );
+    const quote = quotations.find((item) => item.id === input.quotationId);
+    if (!quote) {
+      return {
+        success: false,
+        error: "Penawaran tidak ditemukan pada RFQ ini",
+      };
+    }
+
+    if (["ACCEPTED", "REJECTED", "WITHDRAWN"].includes(quote.status)) {
+      return {
+        success: false,
+        error: `Penawaran berstatus ${quote.status} tidak dapat ditolak lagi`,
+      };
+    }
+
+    await repo.rejectQuotationRecord(input.quotationId);
+
+    await audit({
+      entity: "Quotation",
+      entityId: input.quotationId,
+      action: "QUOTATION_REJECTED",
+      actorId: session.user.id,
+      details: { rfqId: input.rfqId },
+    });
+
+    revalidatePath("/industri/penawaran");
+    revalidatePath(`/industri/rfq/${input.rfqId}`);
+    revalidatePath("/umkm/penawaran");
+    return { success: true };
+  } catch (error) {
+    return {
+      success: false,
+      error: toUserMessage(error, "Gagal menolak penawaran"),
+    };
+  }
+}
+
+export async function requestSampleAction(rawInput: unknown) {
+  try {
+    const session = await auth();
+    if (session?.user?.role !== "INDUSTRY" || !session.user.organizationId) {
+      return {
+        success: false,
+        error: "Hanya industri pemilik RFQ yang dapat meminta sampel",
+      };
+    }
+
+    const input = requestSampleSchema.parse(rawInput);
+    const rfq = await repo.getIndustryRfqForEvaluation(
+      input.rfqId,
+      session.user.organizationId
+    );
+    if (!rfq) {
+      return {
+        success: false,
+        error: "RFQ tidak ditemukan atau bukan milik industri ini",
+      };
+    }
+
+    const quotations = await repo.listIndustryEvaluationQuotations(
+      session.user.organizationId,
+      input.rfqId
+    );
+    const quote = quotations.find((item) => item.id === input.quotationId);
+    if (!quote) {
+      return {
+        success: false,
+        error: "Penawaran tidak ditemukan pada RFQ ini",
+      };
+    }
+
+    const rfqLotId = input.rfqLotId ?? null;
+    const existing = await repo.findExistingSampleRequest({
+      quotationId: input.quotationId,
+      rfqLotId,
+    });
+    if (existing) {
+      return {
+        success: false,
+        error: `Permintaan sampel aktif sudah ada (status: ${existing.status})`,
+      };
+    }
+
+    const deadline = new Date(
+      Date.now() + input.deadlineDays * 24 * 60 * 60 * 1000
+    );
+    const created = await repo.createSampleRequest({
+      rfqId: input.rfqId,
+      rfqLotId,
+      quotationId: input.quotationId,
+      umkmOrgId: quote.umkmOrgId,
+      deadline,
+    });
+
+    await audit({
+      entity: "SampleRequest",
+      entityId: created.id,
+      action: "SAMPLE_REQUESTED",
+      actorId: session.user.id,
+      details: {
+        rfqId: input.rfqId,
+        quotationId: input.quotationId,
+        rfqLotId,
+        deadline: deadline.toISOString(),
+      },
+    });
+
+    revalidatePath("/industri/penawaran");
+    revalidatePath("/industri/sampel");
+    revalidatePath("/umkm/sampel");
+    revalidatePath("/umkm/penawaran");
+    return { success: true, sampleRequestId: created.id };
+  } catch (error) {
+    return {
+      success: false,
+      error: toUserMessage(error, "Gagal membuat permintaan sampel"),
     };
   }
 }

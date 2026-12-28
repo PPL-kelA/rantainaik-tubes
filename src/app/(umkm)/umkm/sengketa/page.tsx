@@ -33,6 +33,7 @@ export default async function UmkmDisputePage() {
           id: order.id,
           orderNumber: order.orderNumber,
           title: order.rfq.title,
+          heldBalance: order.escrowAccount?.balance.toString() ?? "0",
         }))}
       disputes={disputes.map((dispute) => ({
         id: dispute.id,

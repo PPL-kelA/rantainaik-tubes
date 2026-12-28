@@ -427,7 +427,7 @@ export function OrderEscrowClient({ orders }: OrderEscrowClientProps) {
             </div>
           ))
         ) : (
-          <div className="py-16 text-center text-xs sm:text-sm text-[#5B6475] space-y-2">
+          <div className="w-full px-6 py-16 flex flex-col items-center justify-center text-center text-xs sm:text-sm text-[#5B6475] space-y-2">
             <p className="text-[#0E1422] font-medium">
               Tidak ada order yang cocok dengan filter status ini.
             </p>

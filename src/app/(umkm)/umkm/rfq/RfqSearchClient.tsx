@@ -24,6 +24,8 @@ export interface SerializedSearchRfq {
   targetDeliveryDate: string;
   deliveryLocation: string;
   contextDescription?: string | null;
+  matchScore?: number;
+  matchReasons?: string[];
   industryOrg?: {
     name: string;
     city: string;
@@ -440,10 +442,24 @@ export function RfqSearchClient({
                   >
                     {/* Header Baris: ID, Match Score, Status Badge */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono text-xs font-semibold text-[#2862E0] bg-[#EFF4FE] px-2 py-0.5 rounded-[2px]">
                           {rfq.rfqNumber}
                         </span>
+                        {rfq.matchScore !== undefined && (
+                          <span
+                            className={`inline-flex items-center gap-1 font-mono text-[11px] font-semibold px-2 py-0.5 rounded-[2px] ${
+                              rfq.matchScore >= 70
+                                ? "bg-[#DCFCE7] text-[#15803D]"
+                                : rfq.matchScore >= 45
+                                  ? "bg-[#EFF4FE] text-[#1D4ED8]"
+                                  : "bg-[#F1F3F5] text-[#5B6475]"
+                            }`}
+                          >
+                            <Sparkles className="h-3 w-3" />
+                            Kecocokan {rfq.matchScore}%
+                          </span>
+                        )}
                       </div>
                       <StatusBadge status="OPEN">Dibuka</StatusBadge>
                     </div>

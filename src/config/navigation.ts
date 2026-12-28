@@ -12,6 +12,8 @@ import {
   Layers,
   FolderKanban,
   PackageCheck,
+  History,
+  HelpCircle,
   type LucideIcon,
 } from "lucide-react";
 
@@ -72,6 +74,11 @@ export const NAVIGATION_CONFIG: Record<string, NavGroup[]> = {
           href: "/industri/profil",
           icon: Building2,
         },
+        {
+          title: "FAQ, Aturan & Lapor Bug",
+          href: "/industri/bantuan",
+          icon: HelpCircle,
+        },
       ],
     },
   ],
@@ -115,9 +122,14 @@ export const NAVIGATION_CONFIG: Record<string, NavGroup[]> = {
           icon: Building2,
         },
         {
-          title: "Dana & Escrow",
+          title: "Order & Dana Escrow",
           href: "/umkm/order",
           icon: CreditCard,
+        },
+        {
+          title: "FAQ, Aturan & Lapor Bug",
+          href: "/umkm/bantuan",
+          icon: HelpCircle,
         },
       ],
     },
@@ -150,6 +162,16 @@ export const NAVIGATION_CONFIG: Record<string, NavGroup[]> = {
           title: "Ledger Escrow",
           href: "/admin/ledger",
           icon: FolderKanban,
+        },
+        {
+          title: "Audit Log Sistem",
+          href: "/admin/audit",
+          icon: History,
+        },
+        {
+          title: "Kelola FAQ & Tiket Bug",
+          href: "/admin/bantuan",
+          icon: HelpCircle,
         },
         {
           title: "Konfigurasi Master Data",

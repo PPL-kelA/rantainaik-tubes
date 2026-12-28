@@ -26,7 +26,12 @@ interface PortalDispute {
 }
 
 interface DisputePortalProps {
-  orders: Array<{ id: string; orderNumber: string; title: string }>;
+  orders: Array<{
+    id: string;
+    orderNumber: string;
+    title: string;
+    heldBalance: string;
+  }>;
   disputes: PortalDispute[];
 }
 
@@ -49,8 +54,32 @@ const demands = [
 
 export function DisputePortal({ orders, disputes }: DisputePortalProps) {
   const router = useRouter();
+  const [selectedOrderId, setSelectedOrderId] = useState(orders[0]?.id ?? "");
+  const [selectedDemand, setSelectedDemand] = useState("REFUND_FULL");
+  const [demandAmount, setDemandAmount] = useState(
+    orders[0]?.heldBalance ?? ""
+  );
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const selectedOrder =
+    orders.find((order) => order.id === selectedOrderId) ?? orders[0];
+  const maxHeldBalance = Number(selectedOrder?.heldBalance ?? "0");
+
+  function handleOrderChange(orderId: string) {
+    setSelectedOrderId(orderId);
+    const nextOrder = orders.find((o) => o.id === orderId);
+    if (selectedDemand === "REFUND_FULL" && nextOrder) {
+      setDemandAmount(nextOrder.heldBalance);
+    }
+  }
+
+  function handleDemandChange(demand: string) {
+    setSelectedDemand(demand);
+    if (demand === "REFUND_FULL" && selectedOrder) {
+      setDemandAmount(selectedOrder.heldBalance);
+    }
+  }
 
   async function submitOpen(formData: FormData) {
     setError(null);
@@ -121,7 +150,9 @@ export function DisputePortal({ orders, disputes }: DisputePortalProps) {
               <select
                 name="orderId"
                 required
-                className="mt-1 block w-full border border-[#D1D5DB] px-3 py-2 text-sm"
+                value={selectedOrderId}
+                onChange={(e) => handleOrderChange(e.target.value)}
+                className="mt-1 block w-full rounded-[4px] border border-[#D1D5DB] px-3 py-2 text-sm"
               >
                 {orders.map((order) => (
                   <option key={order.id} value={order.id}>
@@ -135,7 +166,7 @@ export function DisputePortal({ orders, disputes }: DisputePortalProps) {
               <select
                 name="reason"
                 required
-                className="mt-1 block w-full border border-[#D1D5DB] px-3 py-2 text-sm"
+                className="mt-1 block w-full rounded-[4px] border border-[#D1D5DB] px-3 py-2 text-sm"
               >
                 {reasons.map(([value, label]) => (
                   <option key={value} value={value}>
@@ -149,7 +180,9 @@ export function DisputePortal({ orders, disputes }: DisputePortalProps) {
               <select
                 name="demand"
                 required
-                className="mt-1 block w-full border border-[#D1D5DB] px-3 py-2 text-sm"
+                value={selectedDemand}
+                onChange={(e) => handleDemandChange(e.target.value)}
+                className="mt-1 block w-full rounded-[4px] border border-[#D1D5DB] px-3 py-2 text-sm"
               >
                 {demands.map(([value, label]) => (
                   <option key={value} value={value}>
@@ -159,14 +192,24 @@ export function DisputePortal({ orders, disputes }: DisputePortalProps) {
               </select>
             </label>
             <label className="text-xs font-medium text-[#374151]">
-              Nominal tuntutan (opsional, rupiah)
+              Nominal tuntutan (rupiah)
               <input
                 name="demandAmount"
                 type="number"
                 min="0"
+                max={maxHeldBalance > 0 ? maxHeldBalance : undefined}
                 step="1"
-                className="mt-1 block w-full border border-[#D1D5DB] px-3 py-2 text-sm"
+                value={demandAmount}
+                onChange={(e) => setDemandAmount(e.target.value)}
+                className="mt-1 block w-full rounded-[4px] border border-[#D1D5DB] px-3 py-2 font-mono text-sm"
               />
+              <span className="mt-1 block text-[11px] font-normal text-[#5B6475]">
+                Maksimal sesuai saldo escrow tertahan:{" "}
+                <strong className="font-mono text-[#0E1422]">
+                  Rp{maxHeldBalance.toLocaleString("id-ID")}
+                </strong>
+                . Anda tetap dapat mengubah nominal sesuai kebutuhan.
+              </span>
             </label>
             <label className="text-xs font-medium text-[#374151] md:col-span-2">
               Uraian kejadian

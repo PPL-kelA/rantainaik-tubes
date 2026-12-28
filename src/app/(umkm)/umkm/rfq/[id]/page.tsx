@@ -3,7 +3,13 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { redirect, notFound } from "next/navigation";
 import { findRfqById, findRfqByNumber } from "@/modules/rfq/repo";
+import {
+  findUmkmQuotationForRfq,
+  getUmkmOrgForQuotation,
+} from "@/modules/quotations/repo";
+import { getQuotationTimingInfo } from "@/modules/quotations/rules";
 import { canAccessRfq, RfqVisibility } from "@/modules/rfq/rules";
+import { getBuyerReputationMetrics } from "@/modules/organizations/buyer-reputation";
 import { RfqDetailClient } from "./RfqDetailClient";
 
 interface RfqDetailPageProps {
@@ -103,12 +109,37 @@ export default async function UmkmRfqDetailPage({
     })),
   };
 
+  const [existingQuotation, umkmOrg, buyerReputation] = await Promise.all([
+    session.user.role === "UMKM" && userOrgId
+      ? findUmkmQuotationForRfq(rfq.id, userOrgId)
+      : Promise.resolve(null),
+    session.user.role === "UMKM" && userOrgId
+      ? getUmkmOrgForQuotation(userOrgId)
+      : Promise.resolve(null),
+    getBuyerReputationMetrics(rfq.industryOrgId),
+  ]);
+
+  const { isDeadlinePassed } = getQuotationTimingInfo(rfq.quotationDeadline);
+
   return (
     <RfqDetailClient
       rfq={serializedRfq}
       currentUserId={session.user.id}
       userRole={session.user.role}
       userOrgId={userOrgId}
+      isDeadlinePassed={isDeadlinePassed}
+      umkmVerificationStatus={umkmOrg?.verificationStatus ?? "VERIFIED"}
+      buyerReputation={buyerReputation}
+      existingQuotation={
+        existingQuotation
+          ? {
+              id: existingQuotation.id,
+              status: existingQuotation.status,
+              version: existingQuotation.version,
+              totalAmount: Number(existingQuotation.totalAmount),
+            }
+          : null
+      }
     />
   );
 }
