@@ -548,7 +548,7 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
 
                 <div>
                   <label className="font-semibold text-[#374151] block mb-1">
-                    Visibilitas RFQ (R-06):
+                    Visibilitas RFQ:
                   </label>
                   <div className="grid grid-cols-2 gap-3">
                     <label
@@ -598,7 +598,7 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
               <div className="flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-bold text-[#111827]">
-                    Daftar Item & Rincian Ukuran (R-01, R-02)
+                    Daftar Item & Rincian Ukuran
                   </h2>
                   <p className="text-xs text-[#6B7280]">
                     Total kuantitas item otomatis dihitung dari rincian ukuran
@@ -653,7 +653,7 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
 
                     <div>
                       <label className="font-semibold text-[#374151] block mb-1">
-                        Jenis Bahan / Kain (R-01):
+                        Jenis Bahan / Kain:
                       </label>
                       <input
                         type="text"
@@ -722,7 +722,7 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
 
                     <div className="sm:col-span-2">
                       <label className="font-semibold text-[#374151] block mb-1">
-                        URL Gambar Referensi / Tech Pack (R-01):
+                        URL Gambar Referensi / Tech Pack:
                       </label>
                       <input
                         type="url"
@@ -742,7 +742,7 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                   <div className="space-y-2 pt-2 border-t border-[#E5E7EB]">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-[#374151]">
-                        Rincian Ukuran & Jumlah (R-02):
+                        Rincian Ukuran & Jumlah:
                       </span>
                       <span className="font-bold text-[#1D4ED8] bg-white px-2 py-0.5 rounded-md border border-[#E5E7EB]">
                         Total Item: {item.totalQuantity} pcs
@@ -1280,7 +1280,7 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
             <div className="space-y-4">
               <div>
                 <h2 className="text-sm font-bold text-[#111827]">
-                  Jadwal Pengadaan & Lokasi Pengiriman (R-03)
+                  Jadwal Pengadaan & Lokasi Pengiriman 
                 </h2>
                 <p className="text-xs text-[#6B7280]">
                   Tenggat penawaran minimal 3 hari sejak terbit. Tenggat Q&A
@@ -1303,7 +1303,7 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
 
                 <div>
                   <label className="font-semibold text-[#374151] block mb-1">
-                    Tenggat Penawaran (Quotation Deadline) (R-03):
+                    Tenggat Penawaran (Quotation Deadline):
                   </label>
                   <input
                     type="date"
@@ -1377,7 +1377,7 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
 
                 <div>
                   <label className="font-semibold text-[#374151] block mb-1">
-                    Estimasi Anggaran Indikatif (Rp) (R-07):
+                    Estimasi Anggaran Indikatif (Rp)
                   </label>
                   <input
                     type="number"
@@ -1388,7 +1388,7 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                   />
                   <span className="text-[11px] text-[#6B7280] block mt-1">
                     Bersifat informasi panduan bagi UMKM dan bukan batas
-                    mengikat (R-07).
+                    mengikat.
                   </span>
                 </div>
               </div>
@@ -1511,7 +1511,7 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                 </h2>
                 <p className="text-xs text-[#6B7280]">
                   Setelah diterbitkan (OPEN), perubahan spesifikasi hanya dapat
-                  dilakukan melalui Addendum resmi (R-04).
+                  dilakukan melalui Addendum resmi.
                 </p>
               </div>
 
