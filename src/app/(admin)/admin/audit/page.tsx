@@ -32,7 +32,7 @@ export default async function AdminAuditPage() {
     entityId: log.entityId,
     action: log.action,
     actorLabel: log.actorId
-      ? userMap.get(log.actorId) ?? log.actorId
+      ? (userMap.get(log.actorId) ?? log.actorId)
       : "Sistem Otomatis",
     details:
       log.details && typeof log.details === "object"

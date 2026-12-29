@@ -35,6 +35,7 @@ interface RfqFormProps {
     maxLotsPerUmkm: number;
     materialConsistencyRule: string | null;
     pricePolicy: string | null;
+    defaultMaterialRef?: string;
     quotationDeadline: string;
     targetDeliveryDate: string;
     targetLeadTimeDays: number;
@@ -57,7 +58,7 @@ interface RfqFormProps {
       name: string;
       qtyTotal: number;
       status: string;
-      sizes: Array<{ size: string; quantity: number }>;
+      sizes: Array<{ rfqItemId?: string; size: string; quantity: number }>;
     }>;
     requirements: Array<{
       id: string;
@@ -218,8 +219,7 @@ export function QuotationFormClient({
         unitPrice: prev ? String(prev.unitPrice) : "",
         offeredMaterial: prev?.offeredMaterial ?? item.fabricType,
         materialStatus: prev?.materialStatus ?? "SESUAI",
-        offeredDecoration:
-          prev?.offeredDecoration ?? item.decorationType ?? "",
+        offeredDecoration: prev?.offeredDecoration ?? item.decorationType ?? "",
       };
     })
   );
@@ -230,7 +230,7 @@ export function QuotationFormClient({
       const prev = existing?.lots.find((l) => l.rfqLotId === lot.id);
       const parsedSource = parseMaterialSource(prev?.materialSource);
       return {
-        selected: Boolean(prev),
+        selected: Boolean(prev) && lot.status === "OPEN",
         rfqLotId: lot.id,
         unitPrice: prev ? String(prev.unitPrice) : "",
         leadTimeDays: prev
@@ -240,21 +240,39 @@ export function QuotationFormClient({
           ? String(prev.allocatedCapacity)
           : String(lot.qtyTotal),
         materialSourceType: parsedSource.type,
-        materialSourceDetail: parsedSource.detail,
+        materialSourceDetail: prev?.materialSource
+          ? parsedSource.detail
+          : (rfq.defaultMaterialRef ?? ""),
         willingEqualPrice: prev?.willingEqualPrice ?? false,
         willingExtraLot: prev?.willingExtraLot ?? false,
       };
     })
   );
   const [lotLimitWarning, setLotLimitWarning] = useState<string | null>(null);
+  const [lotItemCapacities, setLotItemCapacities] = useState<
+    Record<string, Record<string, string>>
+  >(() => {
+    const initial: Record<string, Record<string, string>> = {};
+    for (const lot of rfq.lots) {
+      initial[lot.id] = {};
+      for (const item of rfq.items) {
+        const itemQtyInLot = lot.sizes
+          .filter((s) => s.rfqItemId === item.id)
+          .reduce((sum, s) => sum + s.quantity, 0);
+        initial[lot.id][item.id] = String(itemQtyInLot);
+      }
+    }
+    return initial;
+  });
 
   // State Biaya Tambahan Dinamis
-  const [extraCosts, setExtraCosts] = useState<ExtraCostRow[]>(() =>
-    existing?.extraCosts.map((c) => ({
-      name: c.name,
-      amount: String(c.amount),
-      unit: c.unit,
-    })) ?? []
+  const [extraCosts, setExtraCosts] = useState<ExtraCostRow[]>(
+    () =>
+      existing?.extraCosts.map((c) => ({
+        name: c.name,
+        amount: String(c.amount),
+        unit: c.unit,
+      })) ?? []
   );
 
   // State Jadwal, Kapasitas & Komersial
@@ -357,7 +375,8 @@ export function QuotationFormClient({
       rfq.allocationMode === "LOT"
         ? selectedLotRows.map((row) => ({
             unitPrice: Math.max(0, Math.round(Number(row.unitPrice) || 0)),
-            quantity: rfq.lots.find((l) => l.id === row.rfqLotId)?.qtyTotal ?? 0,
+            quantity:
+              rfq.lots.find((l) => l.id === row.rfqLotId)?.qtyTotal ?? 0,
           }))
         : itemRows.map((row) => ({
             unitPrice: Math.max(0, Math.round(Number(row.unitPrice) || 0)),
@@ -399,7 +418,8 @@ export function QuotationFormClient({
   const effectiveAllocatedCapacity =
     rfq.allocationMode === "LOT"
       ? selectedLotRows.reduce(
-          (sum, row) => sum + Math.max(0, Math.round(Number(row.allocatedCapacity) || 0)),
+          (sum, row) =>
+            sum + Math.max(0, Math.round(Number(row.allocatedCapacity) || 0)),
           0
         )
       : Math.max(0, Math.round(Number(allocatedCapacity) || 0));
@@ -583,7 +603,11 @@ export function QuotationFormClient({
             </div>
             <PageHeader
               className="border-b-0 pb-0"
-              category={isRevision ? "Revisi Penawaran Mitra" : "Formulir Penawaran Terstruktur"}
+              category={
+                isRevision
+                  ? "Revisi Penawaran Mitra"
+                  : "Formulir Penawaran Terstruktur"
+              }
               title={rfq.title}
               description={`${rfq.industryOrgName} (${rfq.industryOrgCity}) · Target kirim: ${new Date(
                 rfq.targetDeliveryDate
@@ -725,29 +749,41 @@ export function QuotationFormClient({
 
                         <div>
                           <label className="block font-semibold text-[#0E1422] mb-1">
-                            Status Bahan *
+                            Status Spesifikasi Bahan *
                           </label>
                           <select
                             disabled={isReadOnly}
                             value={row.materialStatus}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              const nextStatus = e.target.value as
+                                "SESUAI" | "ALTERNATIF";
                               setItemRows((prev) =>
                                 prev.map((r, i) =>
                                   i === idx
                                     ? {
                                         ...r,
-                                        materialStatus: e.target.value as
-                                          | "SESUAI"
-                                          | "ALTERNATIF",
+                                        materialStatus: nextStatus,
+                                        offeredMaterial:
+                                          nextStatus === "SESUAI"
+                                            ? item.fabricType
+                                            : r.offeredMaterial,
+                                        offeredDecoration:
+                                          nextStatus === "SESUAI"
+                                            ? (item.decorationType ?? "")
+                                            : r.offeredDecoration,
                                       }
                                     : r
                                 )
-                              )
-                            }
+                              );
+                            }}
                             className="w-full rounded-[4px] border border-[#8B93A1] bg-white px-3 py-2 text-xs text-[#0E1422] disabled:bg-[#F1F3F5]"
                           >
-                            <option value="SESUAI">Sesuai Spesifikasi</option>
-                            <option value="ALTERNATIF">Bahan Alternatif</option>
+                            <option value="SESUAI">
+                              Sesuai Spesifikasi RFQ (Terkunci)
+                            </option>
+                            <option value="ALTERNATIF">
+                              Ajukan Alternatif / Negosiasi Bahan
+                            </option>
                           </select>
                         </div>
 
@@ -757,7 +793,9 @@ export function QuotationFormClient({
                           </label>
                           <input
                             type="text"
-                            disabled={isReadOnly}
+                            disabled={
+                              isReadOnly || row.materialStatus === "SESUAI"
+                            }
                             value={row.offeredMaterial}
                             onChange={(e) =>
                               setItemRows((prev) =>
@@ -768,7 +806,7 @@ export function QuotationFormClient({
                                 )
                               )
                             }
-                            className="w-full rounded-[4px] border border-[#8B93A1] bg-white px-3 py-2 text-xs text-[#0E1422] disabled:bg-[#F1F3F5]"
+                            className="w-full rounded-[4px] border border-[#8B93A1] bg-white px-3 py-2 text-xs text-[#0E1422] disabled:bg-[#F1F3F5] disabled:text-[#5B6475]"
                           />
                         </div>
 
@@ -778,7 +816,9 @@ export function QuotationFormClient({
                           </label>
                           <input
                             type="text"
-                            disabled={isReadOnly}
+                            disabled={
+                              isReadOnly || row.materialStatus === "SESUAI"
+                            }
                             value={row.offeredDecoration}
                             onChange={(e) =>
                               setItemRows((prev) =>
@@ -793,9 +833,20 @@ export function QuotationFormClient({
                               )
                             }
                             placeholder="Bordir / sablon / polos"
-                            className="w-full rounded-[4px] border border-[#8B93A1] bg-white px-3 py-2 text-xs text-[#0E1422] disabled:bg-[#F1F3F5]"
+                            className="w-full rounded-[4px] border border-[#8B93A1] bg-white px-3 py-2 text-xs text-[#0E1422] disabled:bg-[#F1F3F5] disabled:text-[#5B6475]"
                           />
                         </div>
+
+                        {row.materialStatus === "ALTERNATIF" && (
+                          <div className="sm:col-span-2 rounded-[4px] border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[11px] text-[#92400E]">
+                            Anda mengajukan{" "}
+                            <strong>alternatif / negosiasi bahan</strong>. Jika
+                            perubahan bahan atau kapasitas disepakati, pembeli
+                            Industri dapat menerbitkan{" "}
+                            <strong>RFQ Undangan baru</strong> khusus untuk
+                            penawaran Anda.
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -827,37 +878,57 @@ export function QuotationFormClient({
               <div className="space-y-4">
                 {rfq.lots.map((lot, idx) => {
                   const row = lotRows[idx];
+                  const isLotClosed = lot.status !== "OPEN";
                   const priceNum = Math.max(
                     0,
                     Math.round(Number(row.unitPrice) || 0)
                   );
-                  const lotSubtotal = row.selected ? priceNum * lot.qtyTotal : 0;
+                  const lotSubtotal = row.selected
+                    ? priceNum * lot.qtyTotal
+                    : 0;
 
                   return (
                     <div
                       key={lot.id}
                       className={`rounded-[4px] border p-4 space-y-4 transition-colors ${
-                        row.selected
-                          ? "border-[#2862E0] bg-[#EFF4FE]/40"
-                          : "border-[#E5E7EB] bg-white"
+                        isLotClosed
+                          ? "border-[#E5E7EB] bg-[#F3F4F6]/70 opacity-75"
+                          : row.selected
+                            ? "border-[#2862E0] bg-[#EFF4FE]/40"
+                            : "border-[#E5E7EB] bg-white"
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <label className="flex items-center gap-2.5 cursor-pointer">
+                        <label
+                          className={`flex items-center gap-2.5 ${
+                            isLotClosed
+                              ? "cursor-not-allowed"
+                              : "cursor-pointer"
+                          }`}
+                        >
                           <input
                             type="checkbox"
-                            disabled={isReadOnly}
-                            checked={row.selected}
-                            onChange={() => toggleLotSelection(lot.id)}
-                            className="h-4 w-4 accent-[#2862E0]"
+                            disabled={isReadOnly || isLotClosed}
+                            checked={row.selected && !isLotClosed}
+                            onChange={() => {
+                              if (!isLotClosed) toggleLotSelection(lot.id);
+                            }}
+                            className="h-4 w-4 accent-[#2862E0] disabled:cursor-not-allowed"
                           />
                           <div>
-                            <span className="font-mono text-xs font-bold text-[#0E1422]">
-                              Lot {lot.name}
-                            </span>
-                            <span className="ml-2 font-mono text-xs text-[#5B6475]">
-                              {lot.qtyTotal} pcs
-                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-mono text-xs font-bold text-[#0E1422]">
+                                Lot {lot.name}
+                              </span>
+                              <span className="font-mono text-xs text-[#5B6475]">
+                                {lot.qtyTotal} pcs
+                              </span>
+                              {isLotClosed && (
+                                <span className="rounded-[2px] bg-[#DCFCE7] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#15803D]">
+                                  Sudah Ditetapkan ({lot.status})
+                                </span>
+                              )}
+                            </div>
                             <div className="text-[11px] text-[#5B6475]">
                               {lot.sizes
                                 .map((s) => `${s.size}:${s.quantity}`)
@@ -929,7 +1000,7 @@ export function QuotationFormClient({
                             <input
                               type="number"
                               min={0}
-                              disabled={isReadOnly}
+                              disabled={isReadOnly || rfq.items.length > 1}
                               value={row.allocatedCapacity}
                               onChange={(e) =>
                                 setLotRows((prev) =>
@@ -943,9 +1014,81 @@ export function QuotationFormClient({
                                   )
                                 )
                               }
-                              className="w-full rounded-[4px] border border-[#8B93A1] bg-white px-3 py-2 font-mono text-xs text-[#0E1422]"
+                              className="w-full rounded-[4px] border border-[#8B93A1] bg-white px-3 py-2 font-mono text-xs text-[#0E1422] disabled:bg-[#F1F3F5] disabled:text-[#5B6475]"
                             />
+                            {rfq.items.length > 1 && (
+                              <p className="mt-1 text-[10px] text-[#5B6475]">
+                                Otomatis dijumlahkan dari rincian kapasitas per
+                                item di bawah.
+                              </p>
+                            )}
                           </div>
+
+                          {rfq.items.length > 1 && (
+                            <div className="sm:col-span-2 rounded-[4px] border border-[#E5E7EB] bg-white p-3 space-y-2">
+                              <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5B6475] block">
+                                Rincian Kapasitas per Item dalam Lot {lot.name}
+                              </span>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                {rfq.items.map((it, itemIdx) => {
+                                  const lotItemQty = lot.sizes
+                                    .filter((s) => s.rfqItemId === it.id)
+                                    .reduce((sum, s) => sum + s.quantity, 0);
+                                  const val =
+                                    lotItemCapacities[lot.id]?.[it.id] ??
+                                    String(lotItemQty);
+                                  return (
+                                    <label
+                                      key={it.id}
+                                      className="block space-y-1 text-[11px]"
+                                    >
+                                      <span className="font-medium text-[#0E1422] block truncate">
+                                        Item #{itemIdx + 1}: {it.name} (target{" "}
+                                        {lotItemQty} pcs)
+                                      </span>
+                                      <input
+                                        type="number"
+                                        min={0}
+                                        disabled={isReadOnly}
+                                        value={val}
+                                        onChange={(e) => {
+                                          const nextVal = e.target.value;
+                                          const nextForLot = {
+                                            ...(lotItemCapacities[lot.id] ??
+                                              {}),
+                                            [it.id]: nextVal,
+                                          };
+                                          setLotItemCapacities((prev) => ({
+                                            ...prev,
+                                            [lot.id]: nextForLot,
+                                          }));
+                                          const totalCap = Object.values(
+                                            nextForLot
+                                          ).reduce(
+                                            (s, v) =>
+                                              s + Math.max(0, Number(v) || 0),
+                                            0
+                                          );
+                                          setLotRows((prev) =>
+                                            prev.map((r, i) =>
+                                              i === idx
+                                                ? {
+                                                    ...r,
+                                                    allocatedCapacity:
+                                                      String(totalCap),
+                                                  }
+                                                : r
+                                            )
+                                          );
+                                        }}
+                                        className="w-full h-8 rounded-[4px] border border-[#8B93A1] bg-white px-2.5 font-mono text-xs text-[#0E1422]"
+                                      />
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          )}
 
                           <div>
                             <label className="block font-semibold text-[#0E1422] mb-1">
@@ -1425,7 +1568,9 @@ export function QuotationFormClient({
 
             <div className="space-y-2.5 text-xs divide-y divide-[#E5E7EB]">
               <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="text-[#5B6475] whitespace-nowrap">Total Kuantitas</span>
+                <span className="text-[#5B6475] whitespace-nowrap">
+                  Total Kuantitas
+                </span>
                 <span className="font-mono font-semibold text-[#0E1422] whitespace-nowrap tabular-nums">
                   {totalQty} pcs
                 </span>
@@ -1439,13 +1584,17 @@ export function QuotationFormClient({
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3 pt-2.5">
-                <span className="text-[#5B6475] whitespace-nowrap">Biaya Tambahan</span>
+                <span className="text-[#5B6475] whitespace-nowrap">
+                  Biaya Tambahan
+                </span>
                 <span className="font-mono font-semibold text-[#0E1422] whitespace-nowrap tabular-nums">
                   {formatRupiah(extraCostsSubtotal)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3 pt-2.5">
-                <span className="text-[#5B6475] whitespace-nowrap">Kesesuaian</span>
+                <span className="text-[#5B6475] whitespace-nowrap">
+                  Kesesuaian
+                </span>
                 <span className="font-mono font-semibold text-[#0E1422] whitespace-nowrap tabular-nums">
                   {complianceSummary.sesuaiCount}/{complianceSummary.totalCount}{" "}
                   ({complianceSummary.percent}%)

@@ -25,6 +25,7 @@ export async function createOrders(input: {
   allocationMode: "TUNGGAL" | "LOT";
   targetDeliveryAt: Date;
   groupStatus?: "AWAITING_FUNDING";
+  preferredQuotationId?: string;
   winners: Array<{
     quotationId: string;
     umkmOrgId: string;
@@ -38,54 +39,107 @@ export async function createOrders(input: {
     dueAt: Date;
   }>;
 }) {
-  return db.$transaction(async (tx) => {
-    const existing = await tx.order.findFirst({
-      where: { rfqId: input.rfqId },
-    });
-    if (existing) return existing;
+  return db.$transaction(
+    async (tx) => {
+      if (input.allocationMode === "TUNGGAL") {
+        const existing = await tx.order.findFirst({
+          where: { rfqId: input.rfqId },
+        });
+        if (existing) return existing;
+      }
 
-    const group =
-      input.allocationMode === "LOT"
-        ? await tx.orderGroup.create({
-            data: {
-              rfqId: input.rfqId,
-              status: "AWAITING_FUNDING",
+      const existingOrders =
+        input.allocationMode === "LOT"
+          ? await tx.order.findMany({
+              where: { rfqId: input.rfqId },
+              select: {
+                id: true,
+                rfqLotId: true,
+                quotationId: true,
+                orderGroupId: true,
+              },
+            })
+          : [];
+
+      const existingLotIds = new Set(
+        existingOrders.map((o) => o.rfqLotId).filter(Boolean)
+      );
+      const pendingWinners =
+        input.allocationMode === "LOT"
+          ? input.winners.filter(
+              (w) => !w.rfqLotId || !existingLotIds.has(w.rfqLotId)
+            )
+          : input.winners;
+
+      if (pendingWinners.length === 0) {
+        const matchedExisting =
+          (input.preferredQuotationId
+            ? existingOrders.find(
+                (o) => o.quotationId === input.preferredQuotationId
+              )
+            : null) ?? existingOrders[0];
+        if (matchedExisting) {
+          const full = await tx.order.findUnique({
+            where: { id: matchedExisting.id },
+          });
+          if (full) return full;
+        }
+      }
+
+      let group =
+        input.allocationMode === "LOT"
+          ? await tx.orderGroup.findFirst({
+              where: { rfqId: input.rfqId },
+            })
+          : null;
+      if (input.allocationMode === "LOT" && !group) {
+        group = await tx.orderGroup.create({
+          data: {
+            rfqId: input.rfqId,
+            status: "AWAITING_FUNDING",
+          },
+        });
+      }
+
+      const created = [];
+      for (const [index, winner] of pendingWinners.entries()) {
+        const order = await tx.order.create({
+          data: {
+            orderNumber: `PO-${Date.now()}-${existingOrders.length + index + 1}`,
+            rfqId: input.rfqId,
+            quotationId: winner.quotationId,
+            rfqLotId: winner.rfqLotId,
+            orderGroupId: group?.id ?? null,
+            umkmOrgId: winner.umkmOrgId,
+            totalAmount: winner.totalAmount,
+            snapshot: winner.snapshot,
+            status: "AWAITING_FUNDING",
+            escrowStatus: "AWAITING_FUNDING",
+            targetDeliveryAt: input.targetDeliveryAt,
+            milestones: {
+              create: input.milestones.map((milestone) => ({
+                stage: milestone.stage,
+                sequence: milestone.sequence,
+                status: "PENDING",
+                dueAt: milestone.dueAt,
+              })),
             },
-          })
-        : null;
+            escrowAccount: {
+              create: { balance: BigInt(0) },
+            },
+          },
+        });
+        created.push(order);
+      }
 
-    const created = [];
-    for (const [index, winner] of input.winners.entries()) {
-      const order = await tx.order.create({
-        data: {
-          orderNumber: `PO-${Date.now()}-${index + 1}`,
-          rfqId: input.rfqId,
-          quotationId: winner.quotationId,
-          rfqLotId: winner.rfqLotId,
-          orderGroupId: group?.id ?? null,
-          umkmOrgId: winner.umkmOrgId,
-          totalAmount: winner.totalAmount,
-          snapshot: winner.snapshot,
-          status: "AWAITING_FUNDING",
-          escrowStatus: "AWAITING_FUNDING",
-          targetDeliveryAt: input.targetDeliveryAt,
-          milestones: {
-            create: input.milestones.map((milestone) => ({
-              stage: milestone.stage,
-              sequence: milestone.sequence,
-              status: "PENDING",
-              dueAt: milestone.dueAt,
-            })),
-          },
-          escrowAccount: {
-            create: { balance: BigInt(0) },
-          },
-        },
-      });
-      created.push(order);
-    }
-    return created[0];
-  });
+      return (
+        (input.preferredQuotationId
+          ? created.find((o) => o.quotationId === input.preferredQuotationId)
+          : null) ?? created[0]
+      );
+    },
+    { maxWait: 10000, timeout: 25000 }
+  );
 }
 
 export async function listIndustryOrders(industryOrgId: string) {
@@ -96,10 +150,12 @@ export async function listIndustryOrders(industryOrgId: string) {
         select: {
           rfqNumber: true,
           title: true,
+          releaseTerms: true,
+          items: { select: { totalQuantity: true } },
           industryOrg: { select: { name: true } },
         },
       },
-      rfqLot: { select: { id: true, name: true } },
+      rfqLot: { select: { id: true, name: true, qtyTotal: true } },
       umkmOrg: {
         select: { id: true, name: true, city: true, verificationStatus: true },
       },
@@ -118,10 +174,12 @@ export async function listUmkmOrders(umkmOrgId: string) {
         select: {
           rfqNumber: true,
           title: true,
+          releaseTerms: true,
+          items: { select: { totalQuantity: true } },
           industryOrg: { select: { name: true } },
         },
       },
-      rfqLot: { select: { id: true, name: true } },
+      rfqLot: { select: { id: true, name: true, qtyTotal: true } },
       milestones: { orderBy: { sequence: "asc" } },
       escrowAccount: true,
     },

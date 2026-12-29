@@ -100,3 +100,19 @@ export function aggregateOrderGroupStatus(
   if (completed > 0) return "PARTIALLY_COMPLETED";
   return statuses[0];
 }
+
+export function getReleaseTermPercents(releaseTerms: unknown): {
+  stage1Percent: number;
+  stage2Percent: number;
+} {
+  const raw =
+    releaseTerms && typeof releaseTerms === "object"
+      ? (releaseTerms as Record<string, unknown>).stage1Percent
+      : undefined;
+  const n = Number(raw);
+  const stage1Percent = Number.isInteger(n) && n >= 10 && n <= 70 ? n : 30;
+  return {
+    stage1Percent,
+    stage2Percent: 100 - stage1Percent,
+  };
+}

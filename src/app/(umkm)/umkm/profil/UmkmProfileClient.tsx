@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import {
   Building2,
@@ -118,6 +119,21 @@ interface UmkmProfileClientProps {
       status: string;
       validUntil: string | null;
     }>;
+    payoutAccount: {
+      bank: string;
+      accountNumber: string;
+      ownerName: string;
+      verified: boolean;
+    } | null;
+    reputation: {
+      completedOrdersCount: number;
+      onTimePercent: number | null;
+      onTimeSampleSize: number;
+      reviewCount: number;
+      avgRating: number | null;
+      readinessTier: string | null;
+      readinessScore: number | null;
+    };
     stats: {
       totalCapacity: number;
       totalMachines: number;
@@ -460,6 +476,18 @@ export function UmkmProfileClient({
     "Woven Label & Patch",
   ];
 
+  const tierLabels: Record<string, string> = {
+    TAHAP_AWAL: "Tahap Awal",
+    BERKEMBANG: "Berkembang",
+    SIAP_KEMITRAAN: "Siap Kemitraan",
+    SIAP_INDUSTRI: "Siap Industri",
+  };
+  const rep = profile.reputation;
+  const payout = profile.payoutAccount;
+  const maskedAccount = payout?.accountNumber
+    ? `•••• ${payout.accountNumber.slice(-4)}`
+    : null;
+
   const org = profile.organization;
   const isVerified = org.verificationStatus === "VERIFIED";
 
@@ -515,16 +543,32 @@ export function UmkmProfileClient({
                     Menunggu Verifikasi
                   </StatusBadge>
                 )}
-                <StatusBadge variant="info">Tier: Siap Kemitraan</StatusBadge>
+                <StatusBadge variant={rep.readinessTier ? "info" : "neutral"}>
+                  {rep.readinessTier
+                    ? `Tier: ${tierLabels[rep.readinessTier] ?? rep.readinessTier}`
+                    : "Tier: Belum Dinilai"}
+                </StatusBadge>
               </div>
 
               {/* Rating Mini */}
               <div className="mt-2.5 flex items-center gap-1 text-xs text-[#0E1422]">
-                <div className="flex items-center text-[#B45309]">
-                  <Star className="h-3.5 w-3.5 fill-current" />
-                  <span className="font-bold ml-1 font-mono">4.8</span>
-                </div>
-                <span className="text-[#5B6475]">(18 ulasan pengadaan)</span>
+                {rep.reviewCount > 0 && rep.avgRating !== null ? (
+                  <>
+                    <div className="flex items-center text-[#B45309]">
+                      <Star className="h-3.5 w-3.5 fill-current" />
+                      <span className="font-bold ml-1 font-mono">
+                        {rep.avgRating.toFixed(1)}
+                      </span>
+                    </div>
+                    <span className="text-[#5B6475]">
+                      ({rep.reviewCount} ulasan pengadaan)
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[#5B6475]">
+                    Belum ada ulasan pengadaan
+                  </span>
+                )}
               </div>
 
               <button
@@ -547,7 +591,7 @@ export function UmkmProfileClient({
                   Tahun Berdiri
                 </span>
                 <span className="font-semibold text-[#0E1422] font-mono">
-                  {org.yearEstablished || "2018"}
+                  {org.yearEstablished ?? "Belum diisi"}
                 </span>
               </div>
 
@@ -556,8 +600,16 @@ export function UmkmProfileClient({
                   <Clock className="h-3.5 w-3.5 text-[#8B93A1]" />
                   Tepat Waktu
                 </span>
-                <span className="font-semibold text-[#15803D] font-mono">
-                  96%
+                <span
+                  className={`font-semibold font-mono ${
+                    rep.onTimePercent !== null
+                      ? "text-[#15803D]"
+                      : "text-[#5B6475]"
+                  }`}
+                >
+                  {rep.onTimePercent !== null
+                    ? `${rep.onTimePercent}%`
+                    : "Belum tercatat"}
                 </span>
               </div>
 
@@ -567,7 +619,7 @@ export function UmkmProfileClient({
                   Order Selesai
                 </span>
                 <span className="font-semibold text-[#0E1422] font-mono">
-                  24 Proyek
+                  {rep.completedOrdersCount} Proyek
                 </span>
               </div>
 
@@ -589,8 +641,10 @@ export function UmkmProfileClient({
                   Tenaga Kerja
                 </span>
                 <span className="font-semibold text-[#0E1422] font-mono">
-                  {profile.stats.operatorCount} Penjahit (
-                  {profile.stats.shiftCount} Shift)
+                  {profile.stats.operatorCount > 0 ||
+                  profile.stats.shiftCount > 0
+                    ? `${profile.stats.operatorCount} Penjahit (${profile.stats.shiftCount} Shift)`
+                    : "Belum diisi"}
                 </span>
               </div>
             </div>
@@ -694,23 +748,43 @@ export function UmkmProfileClient({
 
             <hr className="border-[#E5E7EB]" />
 
-            {/* Rekening Pencairan (Placeholder P4) */}
+            {/* Rekening Pencairan */}
             <div className="space-y-1.5">
               <span className="text-xs font-semibold text-[#0E1422]">
                 Rekening Pencairan Escrow
               </span>
-              <div className="flex items-center justify-between rounded-[2px] border border-[#E5E7EB] bg-white p-2.5 text-xs">
-                <div className="flex items-center gap-2">
-                  <CreditCard className="h-4 w-4 text-[#2862E0]" />
-                  <div>
-                    <p className="font-semibold text-[#0E1422]">Bank BCA</p>
-                    <p className="text-[11px] font-mono text-[#5B6475]">
-                      •••• 4821
-                    </p>
+              {payout ? (
+                <div className="flex items-center justify-between rounded-[2px] border border-[#E5E7EB] bg-white p-2.5 text-xs">
+                  <div className="flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-[#2862E0]" />
+                    <div>
+                      <p className="font-semibold text-[#0E1422]">
+                        {payout.bank}
+                      </p>
+                      <p className="text-[11px] font-mono text-[#5B6475]">
+                        {maskedAccount}
+                      </p>
+                    </div>
                   </div>
+                  <StatusBadge
+                    status={payout.verified ? "VERIFIED" : "PENDING"}
+                  >
+                    {payout.verified ? "Terverifikasi" : "Tersimpan"}
+                  </StatusBadge>
                 </div>
-                <StatusBadge status="VERIFIED">Terverifikasi</StatusBadge>
-              </div>
+              ) : (
+                <div className="rounded-[2px] border border-dashed border-[#8B93A1] bg-white p-2.5 text-xs space-y-1">
+                  <p className="text-[#5B6475] max-w-none">
+                    Belum ada rekening pencairan yang diatur.
+                  </p>
+                  <Link
+                    href="/umkm/order"
+                    className="inline-block text-[11px] font-semibold text-[#2862E0] hover:underline"
+                  >
+                    Atur di Order &amp; Dana Escrow →
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </aside>
@@ -769,7 +843,9 @@ export function UmkmProfileClient({
                   Shift Operasional
                 </span>
                 <span className="text-xs font-semibold text-[#0E1422] font-mono">
-                  {profile.stats.shiftCount} Shift Kerja
+                  {profile.stats.shiftCount > 0
+                    ? `${profile.stats.shiftCount} Shift Kerja`
+                    : "Belum diisi"}
                 </span>
               </div>
             </div>
@@ -800,12 +876,12 @@ export function UmkmProfileClient({
             </div>
 
             {profile.capabilities.length === 0 ? (
-              <div className="rounded-[4px] border border-dashed border-[#8B93A1] p-6 text-center space-y-2">
-                <Scissors className="h-8 w-8 text-[#8B93A1] mx-auto" />
-                <p className="text-xs font-semibold text-[#0E1422]">
+              <div className="rounded-[4px] border border-dashed border-[#8B93A1] p-6 flex flex-col items-center justify-center text-center space-y-2">
+                <Scissors className="h-8 w-8 text-[#8B93A1]" />
+                <p className="text-xs font-semibold text-[#0E1422] max-w-none">
                   Belum ada kapabilitas produk yang ditambahkan
                 </p>
-                <p className="text-[11px] text-[#5B6475]">
+                <p className="text-[11px] text-[#5B6475] max-w-md">
                   Tambahkan kapabilitas agar UMKM Anda dapat terhubung dan cocok
                   dengan RFQ industri korporasi.
                 </p>
@@ -1020,12 +1096,12 @@ export function UmkmProfileClient({
             </div>
 
             {profile.portfolio.length === 0 ? (
-              <div className="rounded-[4px] border border-dashed border-[#8B93A1] p-6 text-center space-y-2">
-                <ImageIcon className="h-8 w-8 text-[#8B93A1] mx-auto" />
-                <p className="text-xs font-semibold text-[#0E1422]">
+              <div className="rounded-[4px] border border-dashed border-[#8B93A1] p-6 flex flex-col items-center justify-center text-center space-y-2">
+                <ImageIcon className="h-8 w-8 text-[#8B93A1]" />
+                <p className="text-xs font-semibold text-[#0E1422] max-w-none">
                   Belum ada foto portofolio produk
                 </p>
-                <p className="text-[11px] text-[#5B6475]">
+                <p className="text-[11px] text-[#5B6475] max-w-md">
                   Unggah hasil produksi terbaik Anda untuk meningkatkan
                   kepercayaan industri pembeli.
                 </p>
@@ -1105,29 +1181,39 @@ export function UmkmProfileClient({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="rounded-[4px] bg-[#FAFBFC] border border-[#E5E7EB] p-3 text-center">
                 <span className="text-[10px] text-[#5B6475] font-mono uppercase tracking-wider block">
-                  Kualitas Jahitan & Ukuran
+                  Rata-rata Rating
                 </span>
                 <span className="text-base font-semibold text-[#0E1422] font-mono">
-                  4.9 / 5.0
+                  {rep.avgRating !== null
+                    ? `${rep.avgRating.toFixed(1)} / 5.0`
+                    : "— / 5.0"}
                 </span>
               </div>
               <div className="rounded-[4px] bg-[#FAFBFC] border border-[#E5E7EB] p-3 text-center">
                 <span className="text-[10px] text-[#5B6475] font-mono uppercase tracking-wider block">
-                  Ketepatan Lead Time
+                  Total Ulasan
                 </span>
                 <span className="text-base font-semibold text-[#0E1422] font-mono">
-                  4.8 / 5.0
+                  {rep.reviewCount} Ulasan
                 </span>
               </div>
               <div className="rounded-[4px] bg-[#FAFBFC] border border-[#E5E7EB] p-3 text-center">
                 <span className="text-[10px] text-[#5B6475] font-mono uppercase tracking-wider block">
-                  Responsivitas & Komunikasi
+                  Ketepatan Pengiriman
                 </span>
                 <span className="text-base font-semibold text-[#0E1422] font-mono">
-                  4.7 / 5.0
+                  {rep.onTimePercent !== null
+                    ? `${rep.onTimePercent}%`
+                    : "Belum tercatat"}
                 </span>
               </div>
             </div>
+            {rep.reviewCount === 0 && (
+              <p className="text-xs text-[#5B6475] max-w-none text-center">
+                Belum ada ulasan dari pembeli industri. Rating akan terisi
+                otomatis setelah pesanan selesai dinilai.
+              </p>
+            )}
           </section>
         </main>
       </div>
@@ -1665,8 +1751,8 @@ export function UmkmProfileClient({
                   className="w-full rounded-[4px] border border-[#8B93A1] bg-white p-2 text-xs text-[#0E1422] focus:border-[#2862E0] focus:outline-none focus:ring-1 focus:ring-[#2862E0]"
                 />
                 <span className="text-[10px] text-[#5B6475]">
-                  Sistem akan otomatis memberi tanda bila sisa masa berlaku $\le
-                  30$ hari.
+                  Sistem akan otomatis memberi tanda bila sisa masa berlaku ≤ 30
+                  hari.
                 </span>
               </div>
 

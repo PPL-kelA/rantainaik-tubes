@@ -54,30 +54,47 @@ Variabel utama yang wajib diisi:
 ### A. Untuk Tim yang Menggunakan Database Utama / Bersama (Recommended)
 Branch **T9–T17 + Pusat Bantuan** menambahkan **3 tabel baru yang bersifat additive / non-destruktif** (`reviews`, `help_entries`, `bug_reports`) dan 3 enum (`HelpRoleScope`, `BugSeverity`, `BugStatus`). **Tidak ada tabel atau kolom lama yang diubah atau dihapus.**
 
-Setelah `git pull` / checkout branch ini:
+> **PENTING untuk Deployment Utama (`https://rantainaik-tubes-v2.vercel.app`):**
+> - **File `.env` tidak pernah di-commit ke Git.** Di Vercel (*Project Settings → Environment Variables*), pastikan variabel berikut sudah mengarah ke **database utama tim** (bukan Neon pribadi anggota):
+>   `DATABASE_URL`, `DIRECT_URL`, `AUTH_SECRET`, `AUTH_URL`.
+> - **Tidak ada variabel env baru** pada update T17 / QA fixes — begitu PR di-merge ke `main`, Vercel otomatis menjalankan `prisma generate && next build` dan memperbarui deployment.
+> - **Catatan `P3005` / `migrate deploy`:** `package.json` **sengaja tidak** menjalankan `prisma migrate deploy` saat build Vercel, karena database utama tim awalnya dibuat/disinkronkan dengan `prisma db push` (bukan riwayat `prisma migrate`). Menjalankan `prisma migrate deploy` di database yang sudah berisi tabel lama dapat memunculkan error **`P3005: The database schema is not empty`**.
 
+Pilih **salah satu** langkah aman berikut saat memperbarui database utama (hanya perlu sekali untuk menambahkan 3 tabel T17):
+
+1. **Paling aman & direkomendasikan (`db push` tanpa reset):**
+   ```bash
+   pnpm install
+   pnpm prisma db push
+   pnpm prisma generate
+   pnpm run dev
+   ```
+   *(**Dilarang** menambahkan `--force-reset` pada database utama agar seluruh data transaksi tim tetap aman.)*
+
+2. **Alternatif langsung via Neon SQL Editor:**
+   Jika tidak ingin menjalankan perintah Prisma dari lokal, salin isi file `prisma/migrations/20261228120000_t17_reviews_help_bug_reports/migration.sql` ke **SQL Editor** database utama di Neon lalu klik **Run** (migrasi ini murni *additive*: hanya `CREATE TYPE` & `CREATE TABLE` baru).
+
+### B. Untuk Setup dari Database Kosong (Lokal / Dev Pribadi / Clone Baru)
 ```bash
+cp .env.example .env   # isi DATABASE_URL, DIRECT_URL, AUTH_SECRET, AUTH_URL
 pnpm install
-pnpm prisma migrate deploy
-pnpm prisma generate
-pnpm run dev
-```
-
-> **PENTING:** **Jangan** menjalankan `prisma migrate reset` atau `prisma db push --force-reset` pada database utama tim agar data transaksi tidak hilang.
->
-> *Alternatif* jika database utama sebelumnya dikelola dengan `db push` (bukan riwayat `prisma migrate`): jalankan `pnpm prisma db push` (tanpa `--force-reset`) lalu `pnpm prisma generate`.
-
-### B. Untuk Setup dari Database Kosong (Lokal / Dev Pribadi)
-```bash
-pnpm install
-pnpm prisma migrate deploy
+pnpm prisma db push    # atau: pnpm prisma migrate deploy (khusus DB kosong baru)
 pnpm prisma generate
 pnpm run db:seed
 pnpm run dev
 ```
 
-### C. Auto-Seed Data FAQ & Aturan (`help_entries`)
-Tabel `help_entries` berisi **18 panduan aturan & What-If** bawaan (`BR-01` s.d. `BR-13`, `R-04`, `R-06`, `Q-01`, `7.4.3`, `7.4.6`, `7.12.5`, `7.12.6`, `T9`, `T12`, `T15`) yang akan **otomatis terisi saat halaman `/umkm/bantuan`, `/industri/bantuan`, atau `/admin/bantuan` pertama kali dibuka** jika tabel masih kosong — tidak wajib menjalankan seed manual tambahan.
+### C. Update Terbaru Setelah `64c6560` (Tidak Butuh Migrasi Tambahan)
+Perubahan lanjutan pada `PBI-181` & `PBI-187` sepenuhnya hanya di `src/` (**0 perubahan skema database**, **0 env baru**), jadi setelah di-merge ke `main` langsung aktif otomatis di Vercel maupun setelah `git pull` di lokal:
+- **Registrasi & Verifikasi Admin:** Checkbox wajib `agreeTerms` + parsing error validasi Zod v4 (`error.issues`) di `/register`; status loading/disable per dokumen & sinkronisasi panel pratinjau kiri di `/admin/verifikasi`.
+- **Profil UMKM Real Data:** Data dummy di `/umkm/profil` diganti data database riil (`0 Proyek`, *Belum ada ulasan*, rekening asli, tier readiness asli) + perbaikan perataan tengah *empty state*.
+- **Mode `LOT` & `AWARDED_PARTIAL`:** RFQ `AWARDED_PARTIAL` yang masih punya lot `OPEN` tetap muncul di `/umkm/rfq`, lot `WON` dikunci, tombol **`Tawarkan ke Lot Terbuka`** (+ notifikasi `UNDANGAN`), fitur **`Pecah Lot`** menjadi 2 sub-lot independen, serta perbaikan pembuatan PO terpisah per `rfqLotId`.
+- **RFQ, Termin Escrow & Negosiasi:** Preset ukuran `All Size (Non-Pakaian)` & ukuran kustom, matriks alokasi lot multi-item, termin rilis escrow kustom (dinamis di seluruh halaman order/escrow/dashboard), dan kloning RFQ undangan dari negosiasi (`?visibility=UNDANGAN&from=RFQ-XXXX`).
+- **Milestone, QC & Retur/Rework 3 Langkah:** `1. BAHAN_TIBA` default `COMPLETE` (hijau), tahap `2–5` terkunci hingga dana tahap 1 dirilis, tombol **`Batalkan Progres`** (reset ke `PENDING`) di semua milestone, auto-kalkulasi `Rincian cacat` → `Diterima`/`Reject`, penahanan escrow tahap 2 (*Opsi A*), dan alur retur 3 langkah (`6. RETUR_DARI_INDUSTRI` oleh Industri → `7. PROSES_REWORK_UMKM` → `8. KIRIM_PERBAIKAN` oleh UMKM) lengkap dengan notifikasi `MILESTONE` & live refresh.
+- **Hotfix Stabilitas:** Timeout transaksi Neon dinaikkan (25 detik), blokir sengketa saldo Rp0 pada order `COMPLETED`/`RELEASED`, dan fix auto-submit *Edit Rekening*.
+
+### D. Auto-Seed Data FAQ & Aturan (`help_entries`)
+Tabel `help_entries` berisi **18 panduan aturan & What-If** bawaan (`BR-01` s.d. `BR-13`, `R-04`, `R-06`, `Q-01`, `7.4.3`, `7.4.6`, `7.12.5`, `7.12.6`, `T9`, `T12`, `T15`) yang akan **otomatis terisi saat halaman `/umkm/bantuan`, `/industri/bantuan`, atau `/admin/bantuan` pertama kali dibuka** jika tabel masih kosong. *(Untuk database lama yang sudah terlanjur berisi FAQ versi awal, Admin dapat memperbarui teksnya langsung di `/admin/bantuan`.)*
 
 > **Catatan Windows:** Jika `pnpm prisma generate` gagal dengan error `EPERM` (`query_engine-windows.dll.node`), hentikan dulu server `pnpm dev` (`Ctrl+C`), jalankan `pnpm prisma generate`, lalu nyalakan kembali `pnpm dev`.
 

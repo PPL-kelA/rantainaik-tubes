@@ -29,6 +29,7 @@ const CATEGORY_STYLES: Record<string, string> = {
   PENAWARAN: "bg-[#EFF4FE] text-[#1E40AF]",
   SAMPEL: "bg-[#F3E8FF] text-[#6B21A8]",
   ORDER: "bg-[#F1F3F5] text-[#374151]",
+  MILESTONE: "bg-[#EFF4FE] text-[#1E40AF]",
   QC: "bg-[#DCFCE7] text-[#15803D]",
   ULASAN: "bg-[#FEF3C7] text-[#92400E]",
   TIKET: "bg-[#FEE2E2] text-[#B91C1C]",

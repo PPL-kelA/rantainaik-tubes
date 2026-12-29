@@ -33,6 +33,7 @@ export default function RegisterPage() {
   >("CV");
   const [city, setCity] = useState("Bandung");
   const [province, setProvince] = useState("Jawa Barat");
+  const [agreeTerms, setAgreeTerms] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -43,6 +44,13 @@ export default function RegisterPage() {
 
     if (password !== confirmPassword) {
       setErrorMessage("Konfirmasi kata sandi tidak cocok.");
+      return;
+    }
+
+    if (!agreeTerms) {
+      setErrorMessage(
+        "Anda wajib menyetujui syarat & ketentuan serta klausul sengketa platform."
+      );
       return;
     }
 
@@ -59,6 +67,7 @@ export default function RegisterPage() {
         organizationType,
         city,
         province,
+        agreeTerms,
       });
 
       if (res.success) {
@@ -430,6 +439,22 @@ export default function RegisterPage() {
                   dapat membuat RFQ atau menawar.
                 </div>
               </Panel>
+            </div>
+
+            <div className="rounded-[4px] border border-[#E5E7EB] bg-[#FAFBFC] p-4">
+              <label className="flex cursor-pointer items-start gap-2.5 text-xs text-[#374151] leading-relaxed">
+                <input
+                  type="checkbox"
+                  checked={agreeTerms}
+                  onChange={(e) => setAgreeTerms(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 rounded-[2px] border-[#8B93A1] accent-[#2862E0]"
+                />
+                <span>
+                  Saya menyetujui syarat &amp; ketentuan platform RantaiNaik,
+                  mekanisme escrow bertahap, serta klausul penyelesaian sengketa
+                  oleh administrator.
+                </span>
+              </label>
             </div>
 
             <div className="flex items-center justify-between border-t border-[#E5E7EB] pt-5">

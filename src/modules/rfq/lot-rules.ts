@@ -18,10 +18,16 @@ export interface ReferenceStandard {
   aqlStandard?: string;
 }
 
+export interface LotSplitSize {
+  itemIndex?: number;
+  size: string;
+  quantity: number;
+}
+
 export interface LotSplitResult {
   name: string;
   qtyTotal: number;
-  sizes: RfqItemSizeInput[];
+  sizes: LotSplitSize[];
 }
 
 export interface LotAllocationConfig {

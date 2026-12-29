@@ -230,7 +230,7 @@ export async function setLotAward(input: {
     }
 
     const remaining = await tx.rfqLot.count({
-      where: { rfqId: input.rfqId, status: { not: "WON" } },
+      where: { rfqId: input.rfqId, status: "OPEN" },
     });
     await tx.rfq.update({
       where: { id: input.rfqId },

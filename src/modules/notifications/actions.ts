@@ -1,10 +1,7 @@
 "use server";
 
 import { auth } from "@/lib/auth";
-import {
-  listNotificationsForUser,
-  type InboxNotification,
-} from "./service";
+import { listNotificationsForUser, type InboxNotification } from "./service";
 
 export async function getMyNotificationsAction(): Promise<{
   success: boolean;

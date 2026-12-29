@@ -243,7 +243,8 @@ export function HelpCenterClient({
         ? prev.map((it) => (it.id === editId ? res.entry : it))
         : [...prev, res.entry];
       return next.sort(
-        (a, b) => a.sortOrder - b.sortOrder || a.ruleCode.localeCompare(b.ruleCode)
+        (a, b) =>
+          a.sortOrder - b.sortOrder || a.ruleCode.localeCompare(b.ruleCode)
       );
     });
     setEditorOpen(false);
@@ -355,43 +356,49 @@ export function HelpCenterClient({
 
   return (
     <div className="bg-white border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
-      <PageHeader
-        category={
-          isAdmin
-            ? "Kelola Pusat Bantuan & Bug Tracker"
-            : viewerRole === "UMKM"
-              ? "Pusat Bantuan Mitra UMKM"
-              : "Pusat Bantuan Pembeli Industri"
-        }
-        title={
-          isAdmin
-            ? "Manajemen FAQ, Aturan & Tiket Bug"
-            : "FAQ, Aturan Sistem & Panduan Penggunaan"
-        }
-        description={
-          isAdmin
-            ? "Edit seluruh panduan tata cara, rincian aturan bisnis, skenario What-If, dan tangani tiket laporan bug dari UMKM maupun Industri."
-            : "Pelajari tata cara setiap fitur sesuai tombol sebenarnya, hasil yang diharapkan, penanganan kondisi What-If, atau kirim tiket laporan bug ke Admin."
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {isAdmin && activeTab === "FAQ" && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={openCreateEditor}
-                className="rounded-[4px] bg-[#2862E0] text-xs font-semibold text-white hover:bg-[#2858B8]"
+      <div className="p-6 sm:p-8 bg-white">
+        <PageHeader
+          className="border-b-0 pb-0"
+          category={
+            isAdmin
+              ? "Kelola Pusat Bantuan & Bug Tracker"
+              : viewerRole === "UMKM"
+                ? "Pusat Bantuan Mitra UMKM"
+                : "Pusat Bantuan Pembeli Industri"
+          }
+          title={
+            isAdmin
+              ? "Manajemen FAQ, Aturan & Tiket Bug"
+              : "FAQ, Aturan Sistem & Panduan Penggunaan"
+          }
+          description={
+            isAdmin
+              ? "Edit seluruh panduan tata cara, rincian aturan bisnis, skenario What-If, dan tangani tiket laporan bug dari UMKM maupun Industri."
+              : "Pelajari tata cara setiap fitur sesuai tombol sebenarnya, hasil yang diharapkan, penanganan kondisi What-If, atau kirim tiket laporan bug ke Admin."
+          }
+          actions={
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {isAdmin && activeTab === "FAQ" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={openCreateEditor}
+                  className="rounded-[4px] bg-[#2862E0] text-xs font-semibold text-white hover:bg-[#2858B8]"
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  Tambah Aturan / FAQ
+                </Button>
+              )}
+              <StatusBadge
+                variant="info"
+                className="font-mono text-xs px-2.5 py-1 rounded-[2px] whitespace-nowrap"
               >
-                <Plus className="h-3.5 w-3.5 mr-1" />
-                Tambah Aturan / FAQ
-              </Button>
-            )}
-            <StatusBadge variant="info" className="font-mono text-xs">
-              {entries.length} Aturan & Panduan
-            </StatusBadge>
-          </div>
-        }
-      />
+                {entries.length} Aturan & Panduan
+              </StatusBadge>
+            </div>
+          }
+        />
+      </div>
 
       {notice && (
         <div
@@ -782,10 +789,7 @@ export function HelpCenterClient({
                       onChange={(e) =>
                         setBSeverity(
                           e.target.value as
-                            | "LOW"
-                            | "MEDIUM"
-                            | "HIGH"
-                            | "CRITICAL"
+                            "LOW" | "MEDIUM" | "HIGH" | "CRITICAL"
                         )
                       }
                       className="w-full h-9 rounded-[4px] border border-[#D1D5DB] bg-white px-3"
@@ -975,7 +979,9 @@ export function HelpCenterClient({
                       <div className="border-t border-[#E5E7EB] pt-3 space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <select
-                            value={ticketDraftStatus[ticket.id] ?? ticket.status}
+                            value={
+                              ticketDraftStatus[ticket.id] ?? ticket.status
+                            }
                             onChange={(e) =>
                               setTicketDraftStatus((prev) => ({
                                 ...prev,
@@ -1138,7 +1144,9 @@ export function HelpCenterClient({
           <div className="w-full max-w-3xl max-h-[90vh] flex flex-col rounded-[4px] border border-[#E5E7EB] bg-white overflow-hidden shadow-xl">
             <div className="flex items-center justify-between border-b border-[#E5E7EB] bg-[#FAFBFC] px-6 py-4">
               <h3 className="font-heading text-base font-semibold text-[#0E1422]">
-                {editId ? `Edit Aturan ${fRuleCode}` : "Tambah Aturan / FAQ Baru"}
+                {editId
+                  ? `Edit Aturan ${fRuleCode}`
+                  : "Tambah Aturan / FAQ Baru"}
               </h3>
               <button
                 type="button"
@@ -1313,7 +1321,9 @@ export function HelpCenterClient({
                       onChange={(e) =>
                         setFWhatIfs((prev) =>
                           prev.map((item, i) =>
-                            i === idx ? { ...item, cause: e.target.value } : item
+                            i === idx
+                              ? { ...item, cause: e.target.value }
+                              : item
                           )
                         )
                       }

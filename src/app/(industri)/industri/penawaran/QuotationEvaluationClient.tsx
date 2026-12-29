@@ -13,14 +13,18 @@ import {
   Layers,
   FlaskConical,
   Star,
+  Send,
+  Scissors,
 } from "lucide-react";
 import { Button, PageHeader, SearchBar, StatusBadge } from "@/components/ui";
 import {
+  offerOpenLotAction,
   publishOrderFromAwardAction,
   rejectQuotationAction,
   requestRevisionAction,
   requestSampleAction,
   setLotAwardAction,
+  splitLotAction,
   toggleShortlistAction,
 } from "@/modules/quotations/evaluation-actions";
 
@@ -71,20 +75,27 @@ export interface QuotationEvaluationItem {
   submittedAt: string;
 }
 
+export interface OpenLotSummary {
+  id: string;
+  rfqId: string;
+  rfqNumber: string;
+  rfqTitle: string;
+  name: string;
+  qtyTotal: number;
+}
+
 interface QuotationEvaluationClientProps {
   quotations: QuotationEvaluationItem[];
+  openLotsByRfq?: Record<string, OpenLotSummary[]>;
   companyName: string;
 }
 
 type TabStatus =
-  | "ALL"
-  | "SUBMITTED"
-  | "REVISION_REQUESTED"
-  | "ACCEPTED"
-  | "REJECTED";
+  "ALL" | "SUBMITTED" | "REVISION_REQUESTED" | "ACCEPTED" | "REJECTED";
 
 export function QuotationEvaluationClient({
   quotations: initialQuotations,
+  openLotsByRfq = {},
 }: QuotationEvaluationClientProps) {
   const router = useRouter();
   const [quotations, setQuotations] =
@@ -101,6 +112,14 @@ export function QuotationEvaluationClient({
   const [lotAwardTarget, setLotAwardTarget] =
     useState<QuotationEvaluationItem | null>(null);
   const [selectedLotId, setSelectedLotId] = useState<string>("");
+  const [offerLotTarget, setOfferLotTarget] =
+    useState<QuotationEvaluationItem | null>(null);
+  const [offerTargetLotId, setOfferTargetLotId] = useState<string>("");
+  const [offerNote, setOfferNote] = useState<string>("");
+  const [splitTarget, setSplitTarget] = useState<OpenLotSummary | null>(null);
+  const [splitName1, setSplitName1] = useState("");
+  const [splitName2, setSplitName2] = useState("");
+  const [splitShare, setSplitShare] = useState(50);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [actionNotice, setActionNotice] = useState<{
     kind: "success" | "error";
@@ -317,7 +336,7 @@ export function QuotationEvaluationClient({
 
   const handlePublishOrder = async (item: QuotationEvaluationItem) => {
     setBusyId(item.id);
-    const result = await publishOrderFromAwardAction(item.rfqId);
+    const result = await publishOrderFromAwardAction(item.rfqId, item.id);
     setBusyId(null);
     if (!result.success) {
       setActionNotice({
@@ -539,6 +558,65 @@ export function QuotationEvaluationClient({
         </div>
       </div>
 
+      {/* Strip Lot Terbuka (Mode LOT) — Pecah Lot Opsional */}
+      {(() => {
+        const visibleOpenLots = Object.values(openLotsByRfq)
+          .flat()
+          .filter(
+            (lot) =>
+              selectedRfqFilter === "ALL" || lot.rfqNumber === selectedRfqFilter
+          );
+        if (visibleOpenLots.length === 0) return null;
+        return (
+          <div className="px-6 py-4 bg-[#FAFBFC] border-b border-[#E5E7EB] space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5B6475]">
+                Lot Masih Terbuka ({visibleOpenLots.length})
+              </span>
+              <span className="text-[11px] text-[#5B6475]">
+                Pecah lot bila kapasitas terlalu besar untuk 1 UMKM — tiap
+                sub-lot tetap punya 1 PO &amp; escrow independen.
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {visibleOpenLots.map((lot) => (
+                <div
+                  key={lot.id}
+                  className="inline-flex items-center gap-2.5 rounded-[4px] border border-[#E5E7EB] bg-white px-3 py-2 text-xs"
+                >
+                  <div>
+                    <span className="font-mono text-[11px] font-semibold text-[#2862E0]">
+                      {lot.rfqNumber}
+                    </span>
+                    <span className="mx-1.5 text-[#D1D5DB]">·</span>
+                    <span className="font-semibold text-[#0E1422]">
+                      Lot {lot.name}
+                    </span>
+                    <span className="ml-1.5 font-mono text-[11px] text-[#5B6475]">
+                      {lot.qtyTotal} pcs
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={lot.qtyTotal < 2}
+                    onClick={() => {
+                      setSplitTarget(lot);
+                      setSplitName1(`${lot.name}1`);
+                      setSplitName2(`${lot.name}2`);
+                      setSplitShare(50);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-[4px] border border-[#2862E0]/30 bg-[#EFF4FE] px-2 py-1 text-[11px] font-semibold text-[#2862E0] hover:bg-[#DBEAFE] disabled:opacity-40"
+                  >
+                    <Scissors className="h-3 w-3" />
+                    Pecah Lot
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Feed */}
       <div className="divide-y divide-[#E5E7EB]">
         {filtered.length > 0 ? (
@@ -707,7 +785,9 @@ export function QuotationEvaluationClient({
                                   variant="secondary"
                                   size="sm"
                                   disabled={busyId === item.id}
-                                  onClick={() => handleRequestSample(item, null)}
+                                  onClick={() =>
+                                    handleRequestSample(item, null)
+                                  }
                                   className="w-full sm:flex-1 xl:flex-none xl:w-full h-9 text-xs rounded-[4px] whitespace-nowrap"
                                 >
                                   <FlaskConical className="h-3.5 w-3.5 mr-1 text-[#2862E0] shrink-0" />
@@ -734,8 +814,34 @@ export function QuotationEvaluationClient({
                             >
                               Tolak Penawaran
                             </button>
+                            <Link
+                              href={`/industri/rfq/baru?visibility=UNDANGAN&from=${item.rfqNumber}`}
+                              className="w-full block text-center text-[11px] font-medium text-[#2862E0] hover:underline py-0.5"
+                            >
+                              Buat RFQ Undangan (Negosiasi) →
+                            </Link>
                           </>
                         )}
+
+                        {item.allocationMode === "LOT" &&
+                          !item.lots?.some((l) => l.status === "WON") &&
+                          (openLotsByRfq[item.rfqId]?.length ?? 0) > 0 && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={busyId === item.id}
+                              onClick={() => {
+                                const avail = openLotsByRfq[item.rfqId] ?? [];
+                                setOfferLotTarget(item);
+                                setOfferTargetLotId(avail[0]?.id ?? "");
+                                setOfferNote("");
+                              }}
+                              className="w-full sm:flex-1 xl:flex-none xl:w-full h-9 text-xs font-semibold rounded-[4px] whitespace-nowrap border-[#2862E0]/30 text-[#2862E0] hover:bg-[#EFF4FE]"
+                            >
+                              <Send className="h-3.5 w-3.5 mr-1 shrink-0" />
+                              Tawarkan ke Lot Terbuka
+                            </Button>
+                          )}
 
                         {item.status === "REVISION_REQUESTED" && (
                           <div className="w-full p-2.5 bg-[#FFFBEB] text-[#B45309] text-[11px] rounded-[4px] border border-[#FEF3C7] text-center">
@@ -965,7 +1071,9 @@ export function QuotationEvaluationClient({
                     </div>
                   </div>
                   <span className="font-mono text-[10px] font-semibold text-[#5B6475]">
-                    {lot.sampleStatus ? `Sampel: ${lot.sampleStatus}` : lot.status}
+                    {lot.sampleStatus
+                      ? `Sampel: ${lot.sampleStatus}`
+                      : lot.status}
                   </span>
                 </label>
               ))}
@@ -997,6 +1105,274 @@ export function QuotationEvaluationClient({
                 className="rounded-[4px] bg-[#2862E0] text-xs font-semibold text-white"
               >
                 Tetapkan Pemenang Lot
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Tawarkan ke Lot Terbuka (Rekomendasi UMKM yang Kalah Lot) */}
+      {offerLotTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-[4px] p-6 space-y-4">
+            <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-3">
+              <div>
+                <h3 className="font-heading text-base font-semibold text-[#0E1422]">
+                  Tawarkan Lot Terbuka
+                </h3>
+                <p className="text-xs text-[#5B6475]">
+                  Kirim rekomendasi ke {offerLotTarget.umkmOrg.name} (
+                  {offerLotTarget.rfqNumber})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOfferLotTarget(null)}
+                className="text-[#8B93A1] hover:text-[#0E1422]"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-[#0E1422] mb-1.5">
+                  Pilih Lot yang Masih Terbuka *
+                </label>
+                <div className="space-y-2">
+                  {(openLotsByRfq[offerLotTarget.rfqId] ?? []).map((lot) => (
+                    <label
+                      key={lot.id}
+                      className={`flex items-center justify-between gap-2 p-3 rounded-[4px] border cursor-pointer ${
+                        offerTargetLotId === lot.id
+                          ? "border-[#2862E0] bg-[#EFF4FE]"
+                          : "border-[#E5E7EB]"
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <input
+                          type="radio"
+                          name="offerLot"
+                          checked={offerTargetLotId === lot.id}
+                          onChange={() => setOfferTargetLotId(lot.id)}
+                          className="accent-[#2862E0]"
+                        />
+                        <span className="font-semibold text-[#0E1422]">
+                          Lot {lot.name}
+                        </span>
+                      </span>
+                      <span className="font-mono text-[#5B6475]">
+                        {lot.qtyTotal} pcs
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-[#0E1422] mb-1">
+                  Catatan Tambahan (Opsional)
+                </label>
+                <textarea
+                  rows={3}
+                  value={offerNote}
+                  onChange={(e) => setOfferNote(e.target.value)}
+                  placeholder="Mis. Lot A sudah terisi, kami menawarkan Anda mengambil Lot B dengan spesifikasi serupa."
+                  className="w-full rounded-[4px] border border-[#8B93A1] p-2.5 text-xs text-[#0E1422]"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-[#E5E7EB] pt-3">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setOfferLotTarget(null)}
+                className="rounded-[4px] text-xs"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!offerTargetLotId || busyId === offerLotTarget.id}
+                onClick={async () => {
+                  setBusyId(offerLotTarget.id);
+                  setActionNotice(null);
+                  const res = await offerOpenLotAction({
+                    rfqId: offerLotTarget.rfqId,
+                    targetLotId: offerTargetLotId,
+                    umkmOrgId: offerLotTarget.umkmOrg.id,
+                    note: offerNote.trim() || undefined,
+                  });
+                  setBusyId(null);
+                  if (!res.success) {
+                    setActionNotice({
+                      kind: "error",
+                      text: res.error ?? "Gagal mengirim tawaran lot.",
+                    });
+                    return;
+                  }
+                  setOfferLotTarget(null);
+                  setActionNotice({
+                    kind: "success",
+                    text: `Tawaran Lot ${res.lotName} berhasil dikirim ke kotak masuk notifikasi ${res.umkmOrgName}.`,
+                  });
+                  window.dispatchEvent(new Event("rn-notif-refresh"));
+                  router.refresh();
+                }}
+                className="rounded-[4px] bg-[#2862E0] text-xs font-semibold text-white"
+              >
+                {busyId === offerLotTarget.id
+                  ? "Mengirim..."
+                  : "Kirim Tawaran Lot"}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Pecah Lot (Opsi 2 — Sub-Lot Independen) */}
+      {splitTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md bg-white border border-[#E5E7EB] rounded-[4px] p-6 space-y-4">
+            <div className="flex items-start justify-between border-b border-[#E5E7EB] pb-3">
+              <div>
+                <h3 className="font-heading text-base font-semibold text-[#0E1422]">
+                  Pecah Lot {splitTarget.name} ({splitTarget.qtyTotal} pcs)
+                </h3>
+                <p className="text-xs text-[#5B6475]">
+                  {splitTarget.rfqNumber} · Dibagi jadi 2 sub-lot independen
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSplitTarget(null)}
+                className="text-[#8B93A1] hover:text-[#0E1422]"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-[#0E1422] mb-1">
+                    Nama Sub-Lot 1 *
+                  </label>
+                  <input
+                    type="text"
+                    value={splitName1}
+                    onChange={(e) => setSplitName1(e.target.value)}
+                    className="w-full h-9 rounded-[4px] border border-[#8B93A1] px-3 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-[#0E1422] mb-1">
+                    Nama Sub-Lot 2 *
+                  </label>
+                  <input
+                    type="text"
+                    value={splitName2}
+                    onChange={(e) => setSplitName2(e.target.value)}
+                    className="w-full h-9 rounded-[4px] border border-[#8B93A1] px-3 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-semibold text-[#0E1422]">
+                    Proporsi Sub-Lot 1 : Sub-Lot 2
+                  </label>
+                  <span className="font-mono font-semibold text-[#2862E0]">
+                    {splitShare}% : {100 - splitShare}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={90}
+                  step={5}
+                  value={splitShare}
+                  onChange={(e) => setSplitShare(Number(e.target.value))}
+                  className="w-full accent-[#2862E0]"
+                />
+                <p className="mt-1 text-[11px] text-[#5B6475]">
+                  Estimasi: Lot {splitName1 || "1"} ≈{" "}
+                  <strong className="font-mono">
+                    {Math.floor((splitTarget.qtyTotal * splitShare) / 100)} pcs
+                  </strong>{" "}
+                  · Lot {splitName2 || "2"} ≈{" "}
+                  <strong className="font-mono">
+                    {splitTarget.qtyTotal -
+                      Math.floor(
+                        (splitTarget.qtyTotal * splitShare) / 100
+                      )}{" "}
+                    pcs
+                  </strong>
+                  . Masing-masing sub-lot tetap akan menjadi 1 PO &amp; escrow
+                  terpisah.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-[#E5E7EB] pt-3">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => setSplitTarget(null)}
+                className="rounded-[4px] text-xs"
+              >
+                Batal
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={
+                  !splitName1.trim() ||
+                  !splitName2.trim() ||
+                  busyId === splitTarget.id
+                }
+                onClick={async () => {
+                  setBusyId(splitTarget.id);
+                  setActionNotice(null);
+                  const res = await splitLotAction({
+                    rfqId: splitTarget.rfqId,
+                    rfqLotId: splitTarget.id,
+                    firstLotName: splitName1.trim(),
+                    secondLotName: splitName2.trim(),
+                    firstSharePercent: splitShare,
+                  });
+                  setBusyId(null);
+                  if (!res.success) {
+                    setActionNotice({
+                      kind: "error",
+                      text: res.error ?? "Gagal memecah lot.",
+                    });
+                    return;
+                  }
+                  setSplitTarget(null);
+                  setActionNotice({
+                    kind: "success",
+                    text: `Lot ${splitTarget.name} berhasil dipecah menjadi Lot ${res.firstLotName} (${res.firstQty} pcs) dan Lot ${res.secondLotName} (${res.secondQty} pcs).`,
+                  });
+                  window.dispatchEvent(new Event("rn-notif-refresh"));
+                  router.refresh();
+                }}
+                className="rounded-[4px] bg-[#2862E0] text-xs font-semibold text-white"
+              >
+                {busyId === splitTarget.id ? "Memecah..." : "Ya, Pecah Lot"}
               </Button>
             </div>
           </div>

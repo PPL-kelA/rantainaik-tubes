@@ -42,7 +42,7 @@ export default async function UmkmRfqSearchPage() {
     await Promise.all([
       getUmkmFullProfile(organization.id),
       listRfqs({
-        statuses: ["OPEN"],
+        statuses: ["OPEN", "AWARDED_PARTIAL"],
         visibility: "TERBUKA",
       }),
       listCategoriesHierarchy(),
@@ -67,12 +67,22 @@ export default async function UmkmRfqSearchPage() {
   const materials = fullProfile.capabilities.flatMap((c) => c.materials);
   const decorations = fullProfile.capabilities.flatMap((c) => c.decorations);
 
+  // Tampilkan RFQ OPEN serta AWARDED_PARTIAL yang masih punya lot OPEN
+  const availableRfqs = rawRfqs.filter(
+    (rfq) =>
+      rfq.status === "OPEN" ||
+      (rfq.status === "AWARDED_PARTIAL" &&
+        rfq.lots.some((lot) => lot.status === "OPEN"))
+  );
+
   // Serialisasi data RFQ untuk Client Component
-  const serializedRfqs = rawRfqs.map((rfq) => {
+  const serializedRfqs = availableRfqs.map((rfq) => {
     const totalQuantity = rfq.items.reduce(
       (sum, item) => sum + (item.totalQuantity || 0),
       0
     );
+    const openLotsCount = rfq.lots.filter((l) => l.status === "OPEN").length;
+    const totalLotsCount = rfq.lots.length;
     const { targetLeadTimeDays } = getQuotationTimingInfo(
       rfq.quotationDeadline,
       rfq.targetDeliveryDate
@@ -100,6 +110,9 @@ export default async function UmkmRfqSearchPage() {
       id: rfq.id,
       rfqNumber: rfq.rfqNumber,
       title: rfq.title,
+      status: rfq.status,
+      openLotsCount,
+      totalLotsCount,
       categoryType: rfq.categoryType,
       allocationMode: rfq.allocationMode,
       needSample: rfq.needSample,

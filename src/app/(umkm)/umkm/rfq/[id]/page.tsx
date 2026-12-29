@@ -92,6 +92,17 @@ export default async function UmkmRfqDetailPage({
             aqlStandard?: string;
           })
         : null,
+    releaseTerms:
+      rfq.releaseTerms && typeof rfq.releaseTerms === "object"
+        ? {
+            stage1Percent: Number(
+              (rfq.releaseTerms as Record<string, unknown>).stage1Percent
+            ),
+            stage2Percent: Number(
+              (rfq.releaseTerms as Record<string, unknown>).stage2Percent
+            ),
+          }
+        : null,
     lots: rfq.lots ?? [],
     qaDeadline: rfq.qaDeadline?.toISOString() || null,
     quotationDeadline: rfq.quotationDeadline.toISOString(),

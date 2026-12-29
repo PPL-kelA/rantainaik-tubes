@@ -18,7 +18,10 @@ export const quotationItemInputSchema = z.object({
     .number()
     .int("Kuantitas harus bilangan bulat")
     .min(1, "Kuantitas minimal 1 pcs"),
-  offeredMaterial: z.string().trim().min(1, "Bahan yang ditawarkan wajib diisi"),
+  offeredMaterial: z
+    .string()
+    .trim()
+    .min(1, "Bahan yang ditawarkan wajib diisi"),
   materialStatus: z.enum(["SESUAI", "ALTERNATIF"]).default("SESUAI"),
   offeredDecoration: z.string().trim().optional().nullable(),
 });

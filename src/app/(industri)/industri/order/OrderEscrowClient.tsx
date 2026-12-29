@@ -24,9 +24,12 @@ export interface OrderEscrowItem {
     isVerified: boolean;
   };
   totalAmount: number;
-  stage1Amount: number; // 30%
-  stage2Amount: number; // 70%
-  platformCommission: number; // 5%
+  stage1Percent?: number;
+  stage2Percent?: number;
+  commissionPercent?: number;
+  stage1Amount: number;
+  stage2Amount: number;
+  platformCommission: number;
   escrowStatus:
     | "AWAITING_FUNDING"
     | "FUNDED"
@@ -352,7 +355,8 @@ export function OrderEscrowClient({ orders }: OrderEscrowClientProps) {
                             : "text-[#5B6475]"
                         }
                       >
-                        Tahap 1 (30%): Konfirmasi Bahan Tiba
+                        Tahap 1 ({order.stage1Percent ?? 30}%): Konfirmasi Bahan
+                        Tiba
                       </span>
                     </div>
                     <span className="font-mono font-semibold tabular-nums text-[#0E1422]">
@@ -375,7 +379,8 @@ export function OrderEscrowClient({ orders }: OrderEscrowClientProps) {
                             : "text-[#5B6475]"
                         }
                       >
-                        Tahap 2 (70%): Lolos Pemeriksaan QC
+                        Tahap 2 ({order.stage2Percent ?? 70}%): Lolos
+                        Pemeriksaan QC
                       </span>
                     </div>
                     <span className="font-mono font-semibold tabular-nums text-[#0E1422]">
@@ -394,7 +399,8 @@ export function OrderEscrowClient({ orders }: OrderEscrowClientProps) {
                       Rp{order.totalAmount.toLocaleString("id-ID")}
                     </p>
                     <span className="font-mono text-[10px] text-[#5B6475] block">
-                      Termasuk komisi platform 5% (Rp
+                      Termasuk komisi platform {order.commissionPercent ?? 5}%
+                      (Rp
                       {order.platformCommission.toLocaleString("id-ID")})
                     </span>
                   </div>

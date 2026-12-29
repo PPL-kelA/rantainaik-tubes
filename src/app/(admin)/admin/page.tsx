@@ -67,7 +67,9 @@ export default async function AdminDashboardPage() {
     listProductionServices(),
     listCertifications(),
     listRecommendationRules(),
-    db.rfq.count({ where: { status: { in: ["OPEN", "EVALUATING", "SAMPLING"] } } }),
+    db.rfq.count({
+      where: { status: { in: ["OPEN", "EVALUATING", "SAMPLING"] } },
+    }),
     db.order.count({ where: { status: "COMPLETED" } }),
     db.dispute.count({ where: { status: { not: "RESOLVED" } } }),
     db.escrowAccount.aggregate({ _sum: { balance: true } }),
@@ -221,7 +223,9 @@ export default async function AdminDashboardPage() {
 
         <div className="p-6">
           <div className="flex items-center justify-between text-[#5B6475]">
-            <span className="text-xs font-medium">Status Escrow & Sengketa</span>
+            <span className="text-xs font-medium">
+              Status Escrow & Sengketa
+            </span>
             <Scale className="h-4 w-4 text-[#2862E0]" />
           </div>
           <p className="mt-2 font-mono text-2xl font-bold text-[#0E1422]">

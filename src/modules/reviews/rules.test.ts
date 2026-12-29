@@ -29,12 +29,21 @@ describe("Review rules (BR-04)", () => {
   });
 
   it("menolak pihak luar yang tidak terlibat dalam order", () => {
-    const result = checkReviewEligibility({ ...base, actorOrgId: "org-outsider" });
+    const result = checkReviewEligibility({
+      ...base,
+      actorOrgId: "org-outsider",
+    });
     expect(result.allowed).toBe(false);
   });
 
   it("menolak ulasan sebelum order COMPLETED", () => {
-    for (const status of ["CONFIRMED", "IN_PRODUCTION", "SHIPPED", "QC_FAILED", "CANCELLED"]) {
+    for (const status of [
+      "CONFIRMED",
+      "IN_PRODUCTION",
+      "SHIPPED",
+      "QC_FAILED",
+      "CANCELLED",
+    ]) {
       const result = checkReviewEligibility({ ...base, orderStatus: status });
       expect(result.allowed).toBe(false);
     }
@@ -46,11 +55,21 @@ describe("Review rules (BR-04)", () => {
   });
 
   it("memvalidasi rentang rating 1 sampai 5", () => {
-    expect(submitReviewSchema.safeParse({ orderId: "o1", rating: 0 }).success).toBe(false);
-    expect(submitReviewSchema.safeParse({ orderId: "o1", rating: 6 }).success).toBe(false);
-    expect(submitReviewSchema.safeParse({ orderId: "o1", rating: 4.5 }).success).toBe(false);
     expect(
-      submitReviewSchema.safeParse({ orderId: "o1", rating: 5, comment: "Mantap" }).success
+      submitReviewSchema.safeParse({ orderId: "o1", rating: 0 }).success
+    ).toBe(false);
+    expect(
+      submitReviewSchema.safeParse({ orderId: "o1", rating: 6 }).success
+    ).toBe(false);
+    expect(
+      submitReviewSchema.safeParse({ orderId: "o1", rating: 4.5 }).success
+    ).toBe(false);
+    expect(
+      submitReviewSchema.safeParse({
+        orderId: "o1",
+        rating: 5,
+        comment: "Mantap",
+      }).success
     ).toBe(true);
   });
 });

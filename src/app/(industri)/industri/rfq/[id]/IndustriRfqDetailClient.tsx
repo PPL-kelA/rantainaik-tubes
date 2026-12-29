@@ -626,7 +626,8 @@ export function IndustriRfqDetailClient({
               <p className="text-xs text-[#5B6475] leading-relaxed">
                 Dana pembayaran tender ini diamankan di rekening escrow simulasi
                 RantaiNaik sebelum produksi dimulai. Pencairan dilakukan
-                bertahap setelah konfirmasi bahan (30%) dan kelulusan QC (70%).
+                bertahap sesuai termin RFQ (konfirmasi bahan tiba dan kelulusan
+                QC akhir).
               </p>
             </div>
           </div>
@@ -679,7 +680,8 @@ export function IndustriRfqDetailClient({
                     <p className="text-xs text-[#5B6475]">
                       {candidate.city}, {candidate.province} · Kapasitas{" "}
                       <strong className="font-mono text-[#0E1422]">
-                        {candidate.monthlyCapacity.toLocaleString("id-ID")} pcs/bln
+                        {candidate.monthlyCapacity.toLocaleString("id-ID")}{" "}
+                        pcs/bln
                       </strong>{" "}
                       · Readiness{" "}
                       <strong className="font-mono text-[#0E1422]">

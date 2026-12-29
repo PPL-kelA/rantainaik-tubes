@@ -25,10 +25,7 @@ export const saveHelpEntrySchema = z.object({
   summary: z.string().trim().min(10, "Ringkasan minimal 10 karakter"),
   ruleDetail: z.string().trim().min(10, "Detail aturan minimal 10 karakter"),
   steps: z.array(z.string().trim().min(1)).min(1, "Minimal 1 langkah panduan"),
-  expectedResult: z
-    .string()
-    .trim()
-    .min(5, "Hasil yang diharapkan wajib diisi"),
+  expectedResult: z.string().trim().min(5, "Hasil yang diharapkan wajib diisi"),
   whatIfs: z.array(whatIfItemSchema).default([]),
   relatedCodes: z.array(z.string().trim().min(1)).default([]),
   routeHref: z.string().trim().optional().or(z.literal("")),
@@ -49,10 +46,7 @@ export const submitBugReportSchema = z.object({
     .string()
     .trim()
     .min(10, "Ceritakan langkah yang dilakukan (minimal 10 karakter)"),
-  expectedBehavior: z
-    .string()
-    .trim()
-    .min(5, "Jelaskan hasil yang diharapkan"),
+  expectedBehavior: z.string().trim().min(5, "Jelaskan hasil yang diharapkan"),
   actualBehavior: z
     .string()
     .trim()

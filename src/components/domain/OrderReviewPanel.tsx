@@ -69,7 +69,9 @@ export function OrderReviewPanel({
         ...prev,
       ]);
       setComment("");
-      setSuccess("Ulasan berhasil dikirim dan bersifat final (tidak dapat diubah).");
+      setSuccess(
+        "Ulasan berhasil dikirim dan bersifat final (tidak dapat diubah)."
+      );
       window.dispatchEvent(new Event("rn-notif-refresh"));
     } finally {
       setSubmitting(false);
@@ -84,7 +86,8 @@ export function OrderReviewPanel({
             Ulasan Dua Arah — {orderNumber}
           </h3>
           <p className="text-xs text-[#5B6475] mt-0.5">
-            Penilaian dikirim satu kali setelah order selesai dan tidak dapat diubah.
+            Penilaian dikirim satu kali setelah order selesai dan tidak dapat
+            diubah.
           </p>
         </div>
         {myReview ? (
@@ -128,7 +131,10 @@ export function OrderReviewPanel({
                     {rev.reviewerRole === "INDUSTRY" ? "Industri" : "UMKM"}
                   </span>
                 </div>
-                <div className="flex items-center gap-0.5" aria-label={`Rating ${rev.rating} dari 5`}>
+                <div
+                  className="flex items-center gap-0.5"
+                  aria-label={`Rating ${rev.rating} dari 5`}
+                >
                   {[1, 2, 3, 4, 5].map((star) => (
                     <Star
                       key={star}
@@ -165,7 +171,8 @@ export function OrderReviewPanel({
         <form onSubmit={handleSubmit} className="space-y-3 pt-1">
           <div className="space-y-1">
             <label className="block text-xs font-medium text-[#0E1422]">
-              Beri rating untuk <span className="font-semibold">{counterpartyName}</span>
+              Beri rating untuk{" "}
+              <span className="font-semibold">{counterpartyName}</span>
             </label>
             <div className="flex items-center gap-1">
               {[1, 2, 3, 4, 5].map((star) => {

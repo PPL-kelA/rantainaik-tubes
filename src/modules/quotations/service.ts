@@ -94,18 +94,43 @@ export async function saveOrSubmitQuotation(
 
   const isRevision =
     existing !== null &&
-    ["REVISION_REQUESTED", "NEEDS_CONFIRMATION", "SUBMITTED", "RESUBMITTED"].includes(
-      existing.status
-    );
+    [
+      "REVISION_REQUESTED",
+      "NEEDS_CONFIRMATION",
+      "SUBMITTED",
+      "RESUBMITTED",
+    ].includes(existing.status);
 
-  // RFQ harus OPEN (kecuali revisi resmi saat EVALUATING)
+  const hasOpenLot =
+    rfq.allocationMode === "LOT" &&
+    rfq.lots.some((lot) => lot.status === "OPEN");
+
+  // RFQ harus OPEN, atau AWARDED_PARTIAL selama masih ada lot OPEN (atau revisi resmi saat EVALUATING/SAMPLING)
   if (
     rfq.status !== "OPEN" &&
+    !(rfq.status === "AWARDED_PARTIAL" && hasOpenLot) &&
     !(isRevision && ["EVALUATING", "SAMPLING"].includes(rfq.status))
   ) {
     throw new Error(
       `RFQ berstatus ${rfq.status} dan saat ini tidak menerima penawaran`
     );
+  }
+
+  // Pada RFQ AWARDED_PARTIAL, pastikan tidak ada lot yang sudah WON ikut ditawar ulang
+  if (
+    rfq.allocationMode === "LOT" &&
+    rfq.status === "AWARDED_PARTIAL" &&
+    input.lots &&
+    input.lots.length > 0
+  ) {
+    for (const submittedLot of input.lots) {
+      const target = rfq.lots.find((l) => l.id === submittedLot.rfqLotId);
+      if (!target || target.status !== "OPEN") {
+        throw new Error(
+          `Lot ${target?.name ?? submittedLot.rfqLotId} sudah ditetapkan pemenangnya dan tidak dapat ditawar lagi.`
+        );
+      }
+    }
   }
 
   const validUntilDate = new Date(input.validUntil);
@@ -232,7 +257,9 @@ export async function saveOrSubmitQuotation(
   // Pastikan semua syarat dari input memang milik RFQ ini
   for (const comp of input.compliances) {
     if (!reqMap.has(comp.requirementId)) {
-      throw new Error("Referensi syarat RFQ pada matriks kesesuaian tidak valid");
+      throw new Error(
+        "Referensi syarat RFQ pada matriks kesesuaian tidak valid"
+      );
     }
   }
 
@@ -413,7 +440,9 @@ export async function withdrawQuotation(
       "Akses ditolak: Anda tidak dapat menarik penawaran milik UMKM lain (Q-04)"
     );
   }
-  if (["ACCEPTED", "REJECTED", "WITHDRAWN", "EXPIRED"].includes(existing.status)) {
+  if (
+    ["ACCEPTED", "REJECTED", "WITHDRAWN", "EXPIRED"].includes(existing.status)
+  ) {
     throw new Error(
       `Penawaran dengan status ${existing.status} tidak dapat ditarik`
     );

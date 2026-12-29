@@ -121,6 +121,8 @@ export default async function UmkmProfilePage() {
       status: d.status,
       validUntil: d.validUntil ? d.validUntil.toISOString() : null,
     })),
+    payoutAccount: fullProfile.payoutAccount,
+    reputation: fullProfile.reputation,
     stats: fullProfile.stats,
     completeness: fullProfile.completeness,
   };

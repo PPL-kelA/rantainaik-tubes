@@ -84,6 +84,7 @@ export default async function IndustriOrderDetailPage({
           stage: milestone.stage,
           status: milestone.status,
           evidenceUrl: milestone.evidenceUrl,
+          evidenceNote: milestone.evidenceNote,
           completedAt: milestone.completedAt?.toISOString() ?? null,
         })),
         qcRecords: order.qcRecords.map((record) => ({
@@ -109,6 +110,15 @@ export default async function IndustriOrderDetailPage({
         activeDisputeId: order.disputes[0]?.id ?? null,
         cancellationFeePercent: config.params.cancellationFeePercent,
         commissionPercent: config.params.commissionPercent,
+        stage1Percent: (() => {
+          const raw =
+            order.rfq.releaseTerms && typeof order.rfq.releaseTerms === "object"
+              ? (order.rfq.releaseTerms as Record<string, unknown>)
+                  .stage1Percent
+              : undefined;
+          const n = Number(raw);
+          return Number.isInteger(n) && n >= 10 && n <= 70 ? n : 30;
+        })(),
         reviews: orderReviews.map((rev) => ({
           id: rev.id,
           reviewerRole: rev.reviewerRole,

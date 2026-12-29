@@ -17,6 +17,9 @@ export interface SerializedSearchRfq {
   id: string;
   rfqNumber: string;
   title: string;
+  status?: string;
+  openLotsCount?: number;
+  totalLotsCount?: number;
   categoryType: string;
   allocationMode: string;
   needSample: boolean;
@@ -461,7 +464,14 @@ export function RfqSearchClient({
                           </span>
                         )}
                       </div>
-                      <StatusBadge status="OPEN">Dibuka</StatusBadge>
+                      {rfq.status === "AWARDED_PARTIAL" ? (
+                        <StatusBadge status="WARNING">
+                          Awarded Partial · Sisa {rfq.openLotsCount ?? 0}/
+                          {rfq.totalLotsCount ?? 0} Lot
+                        </StatusBadge>
+                      ) : (
+                        <StatusBadge status="OPEN">Dibuka</StatusBadge>
+                      )}
                     </div>
 
                     {/* Judul & Konteks RFQ */}

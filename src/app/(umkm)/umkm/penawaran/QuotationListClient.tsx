@@ -214,7 +214,9 @@ export function QuotationListClient({
             {metrics.total}
           </p>
           <span className="font-mono text-[11px] text-[#5B6475]">
-            {metrics.draft > 0 ? `${metrics.draft} draft` : "Penawaran diajukan"}
+            {metrics.draft > 0
+              ? `${metrics.draft} draft`
+              : "Penawaran diajukan"}
           </span>
         </div>
 

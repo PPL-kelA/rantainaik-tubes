@@ -147,6 +147,15 @@ export async function listRfqs(filters: {
       items: {
         include: { sizes: true },
       },
+      lots: {
+        select: {
+          id: true,
+          name: true,
+          qtyTotal: true,
+          status: true,
+        },
+        orderBy: { createdAt: "asc" },
+      },
       _count: {
         select: {
           questions: true,
@@ -230,7 +239,7 @@ export async function createRfqWithItems(data: {
   lots?: Array<{
     name: string;
     qtyTotal: number;
-    sizes: Array<{ size: string; quantity: number }>;
+    sizes: Array<{ itemIndex?: number; size: string; quantity: number }>;
   }>;
   invitedOrgIds?: string[];
 }) {
@@ -329,7 +338,10 @@ export async function createRfqWithItems(data: {
             qtyTotal: lot.qtyTotal,
             sizes: {
               create: lot.sizes.map((s) => ({
-                rfqItemId: primaryItem.id,
+                rfqItemId:
+                  (s.itemIndex !== undefined
+                    ? rfq.items[s.itemIndex]?.id
+                    : undefined) ?? primaryItem.id,
                 size: s.size,
                 quantity: s.quantity,
               })),

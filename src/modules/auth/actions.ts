@@ -1,5 +1,6 @@
 "use server";
 
+import { ZodError } from "zod";
 import { auth } from "@/lib/auth";
 import {
   register,
@@ -25,13 +26,13 @@ export async function registerAction(formData: unknown) {
     if (error instanceof AuthError) {
       return { success: false, error: error.message, code: error.code };
     }
-    if (error && typeof error === "object" && "errors" in error) {
-      const issues = (error as { errors: Array<{ message: string }> }).errors;
+    if (error instanceof ZodError) {
       return {
         success: false,
-        error: issues[0]?.message || "Input tidak valid.",
+        error: error.issues[0]?.message || "Input tidak valid.",
       };
     }
+    console.error("[registerAction] failed:", error);
     return {
       success: false,
       error: "Terjadi kesalahan saat pendaftaran. Silakan coba lagi.",

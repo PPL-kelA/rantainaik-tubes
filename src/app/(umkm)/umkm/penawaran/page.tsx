@@ -122,8 +122,7 @@ export default async function UmkmQuotationManagementPage() {
       validUntil: row.validUntil.toISOString(),
       isDeadlinePassed: getQuotationTimingInfo(row.rfq.quotationDeadline)
         .isDeadlinePassed,
-      lotSummary:
-        lotNames.length > 0 ? `Lot: ${lotNames.join(", ")}` : null,
+      lotSummary: lotNames.length > 0 ? `Lot: ${lotNames.join(", ")}` : null,
       revisionNote,
     };
   });

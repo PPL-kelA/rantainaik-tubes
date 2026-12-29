@@ -149,7 +149,8 @@ export function SampleReviewClient({
                 {sample.rfqTitle}
               </h2>
               <p className="text-xs text-[#5B6475]">
-                UMKM: <strong className="text-[#0E1422]">{sample.umkmName}</strong>
+                UMKM:{" "}
+                <strong className="text-[#0E1422]">{sample.umkmName}</strong>
               </p>
               {sample.trackingNumber && (
                 <p className="font-mono text-xs text-[#0E1422]">
@@ -234,10 +235,22 @@ export function SampleReviewClient({
             <form onSubmit={submitDecision} className="space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 {[
-                  { label: "Bahan (1–5)", val: materialScore, set: setMaterialScore },
-                  { label: "Jahitan & Konstruksi (1–5)", val: workmanshipScore, set: setWorkmanshipScore },
+                  {
+                    label: "Bahan (1–5)",
+                    val: materialScore,
+                    set: setMaterialScore,
+                  },
+                  {
+                    label: "Jahitan & Konstruksi (1–5)",
+                    val: workmanshipScore,
+                    set: setWorkmanshipScore,
+                  },
                   { label: "Ukuran (1–5)", val: sizeScore, set: setSizeScore },
-                  { label: "Finishing & Dekorasi (1–5)", val: finishingScore, set: setFinishingScore },
+                  {
+                    label: "Finishing & Dekorasi (1–5)",
+                    val: finishingScore,
+                    set: setFinishingScore,
+                  },
                 ].map((field) => (
                   <div key={field.label}>
                     <label className="block font-semibold text-[#0E1422] mb-1">
