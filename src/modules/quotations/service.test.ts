@@ -42,19 +42,51 @@ describe("T10 / Fase 1: Service Penawaran UMKM (Q-01..Q-11)", () => {
     targetDeliveryDate: deliveryFuture,
     invitations: [],
     items: [
-      { id: "item-1", totalQuantity: 200, name: "Kemeja", fabricType: "Oxford", color: "Navy" },
-      { id: "item-2", totalQuantity: 100, name: "Rompi", fabricType: "Twill", color: "Navy" },
+      {
+        id: "item-1",
+        totalQuantity: 200,
+        name: "Kemeja",
+        fabricType: "Oxford",
+        color: "Navy",
+      },
+      {
+        id: "item-2",
+        totalQuantity: 100,
+        name: "Rompi",
+        fabricType: "Twill",
+        color: "Navy",
+      },
     ],
     lots: [],
     requirements: [
       { id: "r1", type: "LEGAL", description: "NIB", isMandatory: true },
       { id: "r2", type: "LEGAL", description: "NPWP", isMandatory: true },
       { id: "r3", type: "MUTU", description: "QC Internal", isMandatory: true },
-      { id: "r4", type: "MUTU", description: "Toleransi 1cm", isMandatory: true },
-      { id: "r5", type: "JADWAL", description: "Kirim tepat", isMandatory: true },
+      {
+        id: "r4",
+        type: "MUTU",
+        description: "Toleransi 1cm",
+        isMandatory: true,
+      },
+      {
+        id: "r5",
+        type: "JADWAL",
+        description: "Kirim tepat",
+        isMandatory: true,
+      },
       { id: "r6", type: "PACKING", description: "Polybag", isMandatory: true },
-      { id: "r7", type: "SAMPEL", description: "Sampel 1 pcs", isMandatory: true },
-      { id: "r8", type: "BAHAN", description: "Kain khusus", isMandatory: false },
+      {
+        id: "r7",
+        type: "SAMPEL",
+        description: "Sampel 1 pcs",
+        isMandatory: true,
+      },
+      {
+        id: "r8",
+        type: "BAHAN",
+        description: "Kain khusus",
+        isMandatory: false,
+      },
     ],
   };
 
@@ -122,19 +154,28 @@ describe("T10 / Fase 1: Service Penawaran UMKM (Q-01..Q-11)", () => {
     mockedRepo.getRfqForQuotation.mockResolvedValue(baseRfq as never);
     mockedRepo.getUmkmOrgForQuotation.mockResolvedValue(baseUmkm as never);
     mockedRepo.getUmkmActiveCapacityCommitment.mockResolvedValue(0);
-    mockedRepo.createQuotationRecord.mockImplementation(async (data) => ({
-      id: "quo-1",
-      ...data,
-    }) as never);
-    mockedRepo.updateQuotationRecord.mockImplementation(async (id, data) => ({
-      id,
-      ...data,
-    }) as never);
-    mockedRepo.updateQuotationStatus.mockImplementation(async (id, status) => ({
-      id,
-      status,
-      rfqId: "rfq-1",
-    }) as never);
+    mockedRepo.createQuotationRecord.mockImplementation(
+      async (data) =>
+        ({
+          id: "quo-1",
+          ...data,
+        }) as never
+    );
+    mockedRepo.updateQuotationRecord.mockImplementation(
+      async (id, data) =>
+        ({
+          id,
+          ...data,
+        }) as never
+    );
+    mockedRepo.updateQuotationStatus.mockImplementation(
+      async (id, status) =>
+        ({
+          id,
+          status,
+          rfqId: "rfq-1",
+        }) as never
+    );
   });
 
   it("Menghitung & menyimpan RFQ-0007 total Rp33.750.000 dengan kesesuaian 7/8 (88%)", async () => {

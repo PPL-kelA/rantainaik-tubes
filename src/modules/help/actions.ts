@@ -104,7 +104,8 @@ export async function submitBugReportAction(rawInput: unknown) {
     if (!parsed.success) {
       return {
         success: false as const,
-        error: parsed.error.issues[0]?.message ?? "Data laporan bug tidak valid.",
+        error:
+          parsed.error.issues[0]?.message ?? "Data laporan bug tidak valid.",
       };
     }
 
@@ -154,7 +155,8 @@ export async function updateBugReportAction(rawInput: unknown) {
     if (!parsed.success) {
       return {
         success: false as const,
-        error: parsed.error.issues[0]?.message ?? "Pembaruan tiket tidak valid.",
+        error:
+          parsed.error.issues[0]?.message ?? "Pembaruan tiket tidak valid.",
       };
     }
 

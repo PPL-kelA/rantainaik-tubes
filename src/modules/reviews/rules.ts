@@ -48,7 +48,8 @@ export function checkReviewEligibility(
   if (!isIndustry && !isUmkm) {
     return {
       allowed: false,
-      reason: "Hanya pihak yang terlibat dalam order ini yang dapat memberi ulasan.",
+      reason:
+        "Hanya pihak yang terlibat dalam order ini yang dapat memberi ulasan.",
     };
   }
 
@@ -62,7 +63,8 @@ export function checkReviewEligibility(
   if (input.alreadyReviewed) {
     return {
       allowed: false,
-      reason: "Anda sudah mengirim ulasan untuk order ini dan ulasan tidak dapat diubah.",
+      reason:
+        "Anda sudah mengirim ulasan untuk order ini dan ulasan tidak dapat diubah.",
     };
   }
 

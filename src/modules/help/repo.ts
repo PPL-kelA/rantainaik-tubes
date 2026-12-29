@@ -1,5 +1,10 @@
 import { db } from "@/lib/db";
-import type { BugSeverity, BugStatus, HelpRoleScope, Role } from "@prisma/client";
+import type {
+  BugSeverity,
+  BugStatus,
+  HelpRoleScope,
+  Role,
+} from "@prisma/client";
 import { DEFAULT_HELP_ENTRIES, type WhatIfItem } from "./default-entries";
 
 export interface HelpEntryDto {

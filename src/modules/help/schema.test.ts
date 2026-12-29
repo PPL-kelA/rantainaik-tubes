@@ -28,7 +28,8 @@ describe("Help & Bug Report schemas", () => {
       feature: "Form Penawaran (/umkm/rfq/[id]/penawaran)",
       relatedRuleCode: "7.4.3",
       severity: "MEDIUM",
-      stepsToReproduce: "Buka RFQ-0007, isi semua harga dan matriks wajib, klik Kirim Penawaran",
+      stepsToReproduce:
+        "Buka RFQ-0007, isi semua harga dan matriks wajib, klik Kirim Penawaran",
       expectedBehavior: "Muncul pop-up sukses dan status menjadi SUBMITTED",
       actualBehavior: "Muncul pop-up error 7.4.3",
     });

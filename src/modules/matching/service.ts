@@ -106,10 +106,14 @@ export function computeRealMatchScore(params: {
   const fabricLower = params.rfqFabrics.map((f) => f.toLowerCase());
   const decoLower = params.rfqDecorations.map((d) => d.toLowerCase());
   const matMatch = params.materials.some((m) =>
-    fabricLower.some((f) => f.includes(m.toLowerCase()) || m.toLowerCase().includes(f))
+    fabricLower.some(
+      (f) => f.includes(m.toLowerCase()) || m.toLowerCase().includes(f)
+    )
   );
   const decoMatch = params.decorations.some((d) =>
-    decoLower.some((x) => x.includes(d.toLowerCase()) || d.toLowerCase().includes(x))
+    decoLower.some(
+      (x) => x.includes(d.toLowerCase()) || d.toLowerCase().includes(x)
+    )
   );
   if (matMatch) {
     score += 10;
@@ -119,7 +123,11 @@ export function computeRealMatchScore(params: {
     score += 10;
     reasons.push("Dekorasi dikuasai");
   }
-  if (!matMatch && !decoMatch && (params.materials.length > 0 || params.decorations.length > 0)) {
+  if (
+    !matMatch &&
+    !decoMatch &&
+    (params.materials.length > 0 || params.decorations.length > 0)
+  ) {
     score += 6;
   }
 
@@ -155,7 +163,9 @@ export function computeRealMatchScore(params: {
   // Kecocokan per lot
   const matchedLotNames =
     params.rfqLots
-      ?.filter((lot) => availableCap >= lot.qtyTotal || params.monthlyCapacity === 0)
+      ?.filter(
+        (lot) => availableCap >= lot.qtyTotal || params.monthlyCapacity === 0
+      )
       .map((lot) => lot.name) ?? [];
 
   return {
