@@ -91,11 +91,7 @@ interface QuotationEvaluationClientProps {
 }
 
 type TabStatus =
-  | "ALL"
-  | "SUBMITTED"
-  | "REVISION_REQUESTED"
-  | "ACCEPTED"
-  | "REJECTED";
+  "ALL" | "SUBMITTED" | "REVISION_REQUESTED" | "ACCEPTED" | "REJECTED";
 
 export function QuotationEvaluationClient({
   quotations: initialQuotations,
@@ -568,8 +564,7 @@ export function QuotationEvaluationClient({
           .flat()
           .filter(
             (lot) =>
-              selectedRfqFilter === "ALL" ||
-              lot.rfqNumber === selectedRfqFilter
+              selectedRfqFilter === "ALL" || lot.rfqNumber === selectedRfqFilter
           );
         if (visibleOpenLots.length === 0) return null;
         return (
@@ -790,7 +785,9 @@ export function QuotationEvaluationClient({
                                   variant="secondary"
                                   size="sm"
                                   disabled={busyId === item.id}
-                                  onClick={() => handleRequestSample(item, null)}
+                                  onClick={() =>
+                                    handleRequestSample(item, null)
+                                  }
                                   className="w-full sm:flex-1 xl:flex-none xl:w-full h-9 text-xs rounded-[4px] whitespace-nowrap"
                                 >
                                   <FlaskConical className="h-3.5 w-3.5 mr-1 text-[#2862E0] shrink-0" />
@@ -1074,7 +1071,9 @@ export function QuotationEvaluationClient({
                     </div>
                   </div>
                   <span className="font-mono text-[10px] font-semibold text-[#5B6475]">
-                    {lot.sampleStatus ? `Sampel: ${lot.sampleStatus}` : lot.status}
+                    {lot.sampleStatus
+                      ? `Sampel: ${lot.sampleStatus}`
+                      : lot.status}
                   </span>
                 </label>
               ))}
@@ -1316,7 +1315,9 @@ export function QuotationEvaluationClient({
                   · Lot {splitName2 || "2"} ≈{" "}
                   <strong className="font-mono">
                     {splitTarget.qtyTotal -
-                      Math.floor((splitTarget.qtyTotal * splitShare) / 100)}{" "}
+                      Math.floor(
+                        (splitTarget.qtyTotal * splitShare) / 100
+                      )}{" "}
                     pcs
                   </strong>
                   . Masing-masing sub-lot tetap akan menjadi 1 PO &amp; escrow

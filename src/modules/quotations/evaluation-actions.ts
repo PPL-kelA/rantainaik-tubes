@@ -35,7 +35,10 @@ const submitSampleSchema = z.object({
 const decideSampleSchema = z.object({
   sampleRequestId: z.string().min(1),
   decision: z.enum(["APPROVED", "REJECTED"]),
-  decisionNote: z.string().trim().min(1, "Catatan/alasan keputusan wajib diisi"),
+  decisionNote: z
+    .string()
+    .trim()
+    .min(1, "Catatan/alasan keputusan wajib diisi"),
   materialScore: z.coerce.number().int().min(1).max(5),
   workmanshipScore: z.coerce.number().int().min(1).max(5),
   sizeScore: z.coerce.number().int().min(1).max(5),

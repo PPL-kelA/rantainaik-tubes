@@ -680,7 +680,8 @@ export function IndustriRfqDetailClient({
                     <p className="text-xs text-[#5B6475]">
                       {candidate.city}, {candidate.province} · Kapasitas{" "}
                       <strong className="font-mono text-[#0E1422]">
-                        {candidate.monthlyCapacity.toLocaleString("id-ID")} pcs/bln
+                        {candidate.monthlyCapacity.toLocaleString("id-ID")}{" "}
+                        pcs/bln
                       </strong>{" "}
                       · Readiness{" "}
                       <strong className="font-mono text-[#0E1422]">

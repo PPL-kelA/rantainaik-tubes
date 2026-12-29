@@ -134,9 +134,9 @@ export async function getUmkmFullProfile(organizationId: string) {
   const avgRating =
     reviewCount > 0
       ? Number(
-          (
-            reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
-          ).toFixed(1)
+          (reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount).toFixed(
+            1
+          )
         )
       : null;
 

@@ -165,7 +165,9 @@ export async function updateUmkmMilestoneAction(input: {
 
     const milestone = await db.orderMilestone.findFirst({
       where: { id: input.milestoneId, order: { umkmOrgId: orgId } },
-      include: { order: { select: { id: true, status: true, escrowStatus: true } } },
+      include: {
+        order: { select: { id: true, status: true, escrowStatus: true } },
+      },
     });
     if (!milestone) {
       return {
@@ -191,7 +193,8 @@ export async function updateUmkmMilestoneAction(input: {
     ) {
       return {
         success: false as const,
-        error: "Milestone retur barang reject diperbarui oleh pembeli Industri.",
+        error:
+          "Milestone retur barang reject diperbarui oleh pembeli Industri.",
       };
     }
 
@@ -298,12 +301,9 @@ export async function markOrderShippedAction(input: {
       };
     }
     if (
-      ![
-        "MATERIAL_READY",
-        "IN_PRODUCTION",
-        "READY_TO_SHIP",
-        "REWORK",
-      ].includes(order.status)
+      !["MATERIAL_READY", "IN_PRODUCTION", "READY_TO_SHIP", "REWORK"].includes(
+        order.status
+      )
     ) {
       return {
         success: false as const,
@@ -558,7 +558,8 @@ export async function resetIndustryMilestoneAction(milestoneId: string) {
     ) {
       return {
         success: false as const,
-        error: "Hanya milestone retur barang reject yang dapat direset Industri.",
+        error:
+          "Hanya milestone retur barang reject yang dapat direset Industri.",
       };
     }
     if (milestone.status === "RELEASED") {

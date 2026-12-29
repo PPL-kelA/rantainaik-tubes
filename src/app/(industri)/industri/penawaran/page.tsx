@@ -85,7 +85,9 @@ export default async function IndustriPenawaranPage() {
       rating: 4,
     });
 
-    const latestSample = row.sampleRequests.find((s) => s.status !== "CANCELLED");
+    const latestSample = row.sampleRequests.find(
+      (s) => s.status !== "CANCELLED"
+    );
 
     return {
       id: row.id,

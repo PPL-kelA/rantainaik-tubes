@@ -180,9 +180,7 @@ export default async function UmkmQuotationFormPage({
           name: c.name,
           amount: Number(c.amount),
           unit:
-            c.unit === "PER_PCS"
-              ? ("PER_PCS" as const)
-              : ("SEKALI" as const),
+            c.unit === "PER_PCS" ? ("PER_PCS" as const) : ("SEKALI" as const),
         })),
         compliances: existingQuotation.compliances.map((c) => ({
           requirementId: c.requirementId,

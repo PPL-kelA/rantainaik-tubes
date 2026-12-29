@@ -405,155 +405,156 @@ export function UmkmOrderClient({
                       "SIAP_KIRIM",
                     ].includes(milestone.stage);
                   const isShippingStage =
-                  milestone.stage === "SIAP_KIRIM" ||
-                  milestone.stage === "KIRIM_PERBAIKAN";
-                const isShippedOrder =
-                  milestone.stage === "SIAP_KIRIM" &&
-                  [
-                    "SHIPPED",
-                    "RECEIVED",
-                    "QC_FAILED",
-                    "QC_PASSED",
-                    "QC_PASSED_WITH_NOTES",
-                    "REWORK",
-                    "COMPLETED",
-                  ].includes(order.status) &&
-                  Boolean(milestone.evidenceNote || milestone.completedAt);
-                const isReworkShipped =
-                  milestone.stage === "KIRIM_PERBAIKAN" &&
-                  milestone.status === "QC" &&
-                  Boolean(milestone.evidenceNote?.includes("Sudah terkirim"));
+                    milestone.stage === "SIAP_KIRIM" ||
+                    milestone.stage === "KIRIM_PERBAIKAN";
+                  const isShippedOrder =
+                    milestone.stage === "SIAP_KIRIM" &&
+                    [
+                      "SHIPPED",
+                      "RECEIVED",
+                      "QC_FAILED",
+                      "QC_PASSED",
+                      "QC_PASSED_WITH_NOTES",
+                      "REWORK",
+                      "COMPLETED",
+                    ].includes(order.status) &&
+                    Boolean(milestone.evidenceNote || milestone.completedAt);
+                  const isReworkShipped =
+                    milestone.stage === "KIRIM_PERBAIKAN" &&
+                    milestone.status === "QC" &&
+                    Boolean(milestone.evidenceNote?.includes("Sudah terkirim"));
 
-                const isGreen =
-                  milestone.status === "RELEASED" ||
-                  isShippedOrder ||
-                  isReworkShipped ||
-                  (milestone.status === "QC" && !isShippingStage);
-                const isYellowReady =
-                  milestone.status === "QC" &&
-                  isShippingStage &&
-                  !isShippedOrder &&
-                  !isReworkShipped;
-                const isBlueActive =
-                  milestone.status === "IN_PRODUCTION" &&
-                  !isGreen &&
-                  !isYellowReady;
+                  const isGreen =
+                    milestone.status === "RELEASED" ||
+                    isShippedOrder ||
+                    isReworkShipped ||
+                    (milestone.status === "QC" && !isShippingStage);
+                  const isYellowReady =
+                    milestone.status === "QC" &&
+                    isShippingStage &&
+                    !isShippedOrder &&
+                    !isReworkShipped;
+                  const isBlueActive =
+                    milestone.status === "IN_PRODUCTION" &&
+                    !isGreen &&
+                    !isYellowReady;
 
-                const badgeLabel =
-                  milestone.status === "RELEASED"
-                    ? "RELEASED"
-                    : isShippedOrder || isReworkShipped
-                      ? "COMPLETE"
-                      : isYellowReady
-                        ? "READY"
-                        : milestone.status === "QC"
-                          ? "COMPLETE"
-                          : milestone.status;
-
-                return (
-                  <div
-                    key={milestone.id}
-                    className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs ${
-                      isGreen
-                        ? "bg-[#F0FDF4]"
+                  const badgeLabel =
+                    milestone.status === "RELEASED"
+                      ? "RELEASED"
+                      : isShippedOrder || isReworkShipped
+                        ? "COMPLETE"
                         : isYellowReady
-                          ? "bg-[#FFFBEB]"
-                          : isBlueActive
-                            ? "bg-[#EFF4FE]/60"
-                            : "bg-white"
-                    }`}
-                  >
-                    <div className="space-y-1">
-                      <p
-                        className={`font-semibold ${
-                          isGreen
-                            ? "text-[#15803D]"
-                            : isYellowReady
-                              ? "text-[#92400E]"
-                              : isBlueActive
-                                ? "text-[#1E40AF]"
-                                : "text-[#0E1422]"
-                        }`}
-                      >
-                        {mIdx + 1}. {milestone.stage}
-                      </p>
-                      {milestone.evidenceNote && (
-                        <p className="text-[#374151] font-medium">
-                          {milestone.evidenceNote}
-                        </p>
-                      )}
-                      {milestone.evidenceUrl && (
-                        <a
-                          href={milestone.evidenceUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-[#2862E0] underline inline-block"
+                          ? "READY"
+                          : milestone.status === "QC"
+                            ? "COMPLETE"
+                            : milestone.status;
+
+                  return (
+                    <div
+                      key={milestone.id}
+                      className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs ${
+                        isGreen
+                          ? "bg-[#F0FDF4]"
+                          : isYellowReady
+                            ? "bg-[#FFFBEB]"
+                            : isBlueActive
+                              ? "bg-[#EFF4FE]/60"
+                              : "bg-white"
+                      }`}
+                    >
+                      <div className="space-y-1">
+                        <p
+                          className={`font-semibold ${
+                            isGreen
+                              ? "text-[#15803D]"
+                              : isYellowReady
+                                ? "text-[#92400E]"
+                                : isBlueActive
+                                  ? "text-[#1E40AF]"
+                                  : "text-[#0E1422]"
+                          }`}
                         >
-                          Lihat bukti milestone →
-                        </a>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`rounded-[2px] px-2 py-0.5 font-mono text-[10px] font-semibold ${
-                          isGreen
-                            ? "bg-[#DCFCE7] text-[#15803D]"
-                            : isYellowReady
-                              ? "bg-[#FEF3C7] text-[#92400E]"
-                              : isBlueActive
-                                ? "bg-[#DBEAFE] text-[#1D4ED8]"
-                                : "bg-[#F1F3F5] text-[#5B6475]"
-                        }`}
-                      >
-                        {badgeLabel}
-                      </span>
-                      {order.escrowStatus !== "AWAITING_FUNDING" &&
-                        milestone.status !== "RELEASED" &&
-                        (milestone.stage === "RETUR_DARI_INDUSTRI" ||
-                        milestone.stage === "RETUR_PERBAIKAN" ? (
-                          <span className="text-[11px] text-[#5B6475] italic">
-                            Diperbarui oleh Industri
-                          </span>
-                        ) : isLockedByStage1 ? (
-                          <span className="text-[11px] text-[#92400E] bg-[#FFFBEB] border border-[#FEF3C7] rounded-[2px] px-2 py-0.5">
-                            Menunggu rilis dana tahap 1
-                          </span>
-                        ) : (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setActiveMilestone({
-                                id: milestone.id,
-                                stage: milestone.stage,
-                                orderNumber: order.orderNumber,
-                                status: milestone.status,
-                              });
-                              setMilestoneStatusChoice(
-                                milestone.stage === "BAHAN_TIBA"
-                                  ? milestone.status === "IN_PRODUCTION"
-                                    ? "IN_PRODUCTION"
-                                    : "QC"
-                                  : milestone.status === "QC"
-                                    ? "QC"
-                                    : "IN_PRODUCTION"
-                              );
-                              setEvidenceUrl(milestone.evidenceUrl ?? "");
-                              setEvidenceNote(milestone.evidenceNote ?? "");
-                            }}
-                            className="rounded-[4px] text-xs"
+                          {mIdx + 1}. {milestone.stage}
+                        </p>
+                        {milestone.evidenceNote && (
+                          <p className="text-[#374151] font-medium">
+                            {milestone.evidenceNote}
+                          </p>
+                        )}
+                        {milestone.evidenceUrl && (
+                          <a
+                            href={milestone.evidenceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[#2862E0] underline inline-block"
                           >
-                            Laporkan Progres
-                          </Button>
-                        ))}
+                            Lihat bukti milestone →
+                          </a>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-[2px] px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                            isGreen
+                              ? "bg-[#DCFCE7] text-[#15803D]"
+                              : isYellowReady
+                                ? "bg-[#FEF3C7] text-[#92400E]"
+                                : isBlueActive
+                                  ? "bg-[#DBEAFE] text-[#1D4ED8]"
+                                  : "bg-[#F1F3F5] text-[#5B6475]"
+                          }`}
+                        >
+                          {badgeLabel}
+                        </span>
+                        {order.escrowStatus !== "AWAITING_FUNDING" &&
+                          milestone.status !== "RELEASED" &&
+                          (milestone.stage === "RETUR_DARI_INDUSTRI" ||
+                          milestone.stage === "RETUR_PERBAIKAN" ? (
+                            <span className="text-[11px] text-[#5B6475] italic">
+                              Diperbarui oleh Industri
+                            </span>
+                          ) : isLockedByStage1 ? (
+                            <span className="text-[11px] text-[#92400E] bg-[#FFFBEB] border border-[#FEF3C7] rounded-[2px] px-2 py-0.5">
+                              Menunggu rilis dana tahap 1
+                            </span>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                setActiveMilestone({
+                                  id: milestone.id,
+                                  stage: milestone.stage,
+                                  orderNumber: order.orderNumber,
+                                  status: milestone.status,
+                                });
+                                setMilestoneStatusChoice(
+                                  milestone.stage === "BAHAN_TIBA"
+                                    ? milestone.status === "IN_PRODUCTION"
+                                      ? "IN_PRODUCTION"
+                                      : "QC"
+                                    : milestone.status === "QC"
+                                      ? "QC"
+                                      : "IN_PRODUCTION"
+                                );
+                                setEvidenceUrl(milestone.evidenceUrl ?? "");
+                                setEvidenceNote(milestone.evidenceNote ?? "");
+                              }}
+                              className="rounded-[4px] text-xs"
+                            >
+                              Laporkan Progres
+                            </Button>
+                          ))}
+                      </div>
                     </div>
-                  </div>
-                );
+                  );
                 });
               })()}
             </div>
 
-            {(order.status === "COMPLETED" || (order.reviews?.length ?? 0) > 0) && (
+            {(order.status === "COMPLETED" ||
+              (order.reviews?.length ?? 0) > 0) && (
               <OrderReviewPanel
                 orderId={order.id}
                 orderNumber={order.orderNumber}
@@ -635,51 +636,54 @@ export function UmkmOrderClient({
                 {activeMilestone.orderNumber} · {activeMilestone.stage}
               </p>
             </div>
-            <form onSubmit={handleSubmitMilestone} className="space-y-3 text-xs">
+            <form
+              onSubmit={handleSubmitMilestone}
+              className="space-y-3 text-xs"
+            >
               <div>
                 <label className="block font-semibold text-[#0E1422] mb-1.5">
                   Status Progres *
                 </label>
                 <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setMilestoneStatusChoice("IN_PRODUCTION")}
-                      className={`rounded-[4px] border px-3 py-2 text-xs font-semibold transition-colors ${
-                        milestoneStatusChoice === "IN_PRODUCTION"
-                          ? "border-[#2862E0] bg-[#EFF4FE] text-[#1D4ED8]"
-                          : "border-[#E5E7EB] bg-white text-[#5B6475]"
-                      }`}
-                    >
-                      IN_PRODUCTION
-                      <span className="block font-normal text-[10px] mt-0.5">
-                        Masih dikerjakan
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMilestoneStatusChoice("QC")}
-                      className={`rounded-[4px] border px-3 py-2 text-xs font-semibold transition-colors ${
-                        milestoneStatusChoice === "QC"
-                          ? activeMilestone.stage === "SIAP_KIRIM" ||
-                            activeMilestone.stage === "KIRIM_PERBAIKAN"
-                            ? "border-[#D97706] bg-[#FFFBEB] text-[#92400E]"
-                            : "border-[#15803D] bg-[#F0FDF4] text-[#15803D]"
-                          : "border-[#E5E7EB] bg-white text-[#5B6475]"
-                      }`}
-                    >
+                  <button
+                    type="button"
+                    onClick={() => setMilestoneStatusChoice("IN_PRODUCTION")}
+                    className={`rounded-[4px] border px-3 py-2 text-xs font-semibold transition-colors ${
+                      milestoneStatusChoice === "IN_PRODUCTION"
+                        ? "border-[#2862E0] bg-[#EFF4FE] text-[#1D4ED8]"
+                        : "border-[#E5E7EB] bg-white text-[#5B6475]"
+                    }`}
+                  >
+                    IN_PRODUCTION
+                    <span className="block font-normal text-[10px] mt-0.5">
+                      Masih dikerjakan
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMilestoneStatusChoice("QC")}
+                    className={`rounded-[4px] border px-3 py-2 text-xs font-semibold transition-colors ${
+                      milestoneStatusChoice === "QC"
+                        ? activeMilestone.stage === "SIAP_KIRIM" ||
+                          activeMilestone.stage === "KIRIM_PERBAIKAN"
+                          ? "border-[#D97706] bg-[#FFFBEB] text-[#92400E]"
+                          : "border-[#15803D] bg-[#F0FDF4] text-[#15803D]"
+                        : "border-[#E5E7EB] bg-white text-[#5B6475]"
+                    }`}
+                  >
+                    {activeMilestone.stage === "SIAP_KIRIM" ||
+                    activeMilestone.stage === "KIRIM_PERBAIKAN"
+                      ? "READY"
+                      : "COMPLETE"}
+                    <span className="block font-normal text-[10px] mt-0.5">
                       {activeMilestone.stage === "SIAP_KIRIM" ||
                       activeMilestone.stage === "KIRIM_PERBAIKAN"
-                        ? "READY"
-                        : "COMPLETE"}
-                      <span className="block font-normal text-[10px] mt-0.5">
-                        {activeMilestone.stage === "SIAP_KIRIM" ||
-                        activeMilestone.stage === "KIRIM_PERBAIKAN"
-                          ? "Siap dikirim"
-                          : "Tahap selesai"}
-                      </span>
-                    </button>
-                  </div>
+                        ? "Siap dikirim"
+                        : "Tahap selesai"}
+                    </span>
+                  </button>
                 </div>
+              </div>
               <div>
                 <label className="block font-semibold text-[#0E1422] mb-1">
                   URL Foto Bukti / Nota (Opsional)

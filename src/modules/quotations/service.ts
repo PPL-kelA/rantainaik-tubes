@@ -94,9 +94,12 @@ export async function saveOrSubmitQuotation(
 
   const isRevision =
     existing !== null &&
-    ["REVISION_REQUESTED", "NEEDS_CONFIRMATION", "SUBMITTED", "RESUBMITTED"].includes(
-      existing.status
-    );
+    [
+      "REVISION_REQUESTED",
+      "NEEDS_CONFIRMATION",
+      "SUBMITTED",
+      "RESUBMITTED",
+    ].includes(existing.status);
 
   const hasOpenLot =
     rfq.allocationMode === "LOT" &&
@@ -254,7 +257,9 @@ export async function saveOrSubmitQuotation(
   // Pastikan semua syarat dari input memang milik RFQ ini
   for (const comp of input.compliances) {
     if (!reqMap.has(comp.requirementId)) {
-      throw new Error("Referensi syarat RFQ pada matriks kesesuaian tidak valid");
+      throw new Error(
+        "Referensi syarat RFQ pada matriks kesesuaian tidak valid"
+      );
     }
   }
 
@@ -435,7 +440,9 @@ export async function withdrawQuotation(
       "Akses ditolak: Anda tidak dapat menarik penawaran milik UMKM lain (Q-04)"
     );
   }
-  if (["ACCEPTED", "REJECTED", "WITHDRAWN", "EXPIRED"].includes(existing.status)) {
+  if (
+    ["ACCEPTED", "REJECTED", "WITHDRAWN", "EXPIRED"].includes(existing.status)
+  ) {
     throw new Error(
       `Penawaran dengan status ${existing.status} tidak dapat ditarik`
     );

@@ -112,8 +112,7 @@ export default async function IndustriOrderDetailPage({
         commissionPercent: config.params.commissionPercent,
         stage1Percent: (() => {
           const raw =
-            order.rfq.releaseTerms &&
-            typeof order.rfq.releaseTerms === "object"
+            order.rfq.releaseTerms && typeof order.rfq.releaseTerms === "object"
               ? (order.rfq.releaseTerms as Record<string, unknown>)
                   .stage1Percent
               : undefined;

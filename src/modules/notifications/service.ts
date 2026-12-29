@@ -191,9 +191,15 @@ export async function listNotificationsForUser(params: {
         body: `${inv.rfq.industryOrg.name} mengundang organisasi Anda untuk meninjau spesifikasi dan mengajukan penawaran pada pengadaan ${inv.rfq.title}. Silakan buka rincian RFQ untuk menyetujui atau mengajukan penawaran sebelum tenggat waktu berakhir.`,
         rows: [
           { label: "Nomor RFQ", value: inv.rfq.rfqNumber },
-          { label: "Pengundang", value: `${inv.rfq.industryOrg.name} (${inv.rfq.industryOrg.city})` },
+          {
+            label: "Pengundang",
+            value: `${inv.rfq.industryOrg.name} (${inv.rfq.industryOrg.city})`,
+          },
           { label: "Mode Alokasi", value: inv.rfq.allocationMode },
-          { label: "Total Kuantitas", value: `${totalQty.toLocaleString("id-ID")} pcs` },
+          {
+            label: "Total Kuantitas",
+            value: `${totalQty.toLocaleString("id-ID")} pcs`,
+          },
           {
             label: "Tenggat Penawaran",
             value: inv.rfq.quotationDeadline.toLocaleDateString("id-ID"),
@@ -214,8 +220,7 @@ export async function listNotificationsForUser(params: {
       const revNote =
         typeof terms?.revisionNote === "string" ? terms.revisionNote : null;
       const isActionable =
-        q.status === "REVISION_REQUESTED" ||
-        q.status === "NEEDS_CONFIRMATION";
+        q.status === "REVISION_REQUESTED" || q.status === "NEEDS_CONFIRMATION";
       const labelByStatus: Record<string, string> = {
         SUBMITTED: "Penawaran Berhasil Dikirim",
         RESUBMITTED: `Revisi Penawaran v${q.version} Terkirim`,
@@ -271,8 +276,7 @@ export async function listNotificationsForUser(params: {
           q.status === "ACCEPTED"
             ? "Buka Order & Dana Escrow"
             : "Buka Penawaran Saya",
-        actionHref:
-          q.status === "ACCEPTED" ? "/umkm/order" : "/umkm/penawaran",
+        actionHref: q.status === "ACCEPTED" ? "/umkm/order" : "/umkm/penawaran",
         createdAt: q.updatedAt.toISOString(),
       });
     }
@@ -296,14 +300,16 @@ export async function listNotificationsForUser(params: {
         preview:
           s.status === "REQUESTED"
             ? "Industri meminta pengiriman sampel pra-produksi."
-            : s.decisionNote ?? `Status sampel: ${s.status}`,
+            : (s.decisionNote ?? `Status sampel: ${s.status}`),
         body:
           s.status === "REQUESTED"
             ? `${s.rfq.industryOrg.name} meminta sampel pra-produksi untuk ${s.rfq.title}. Silakan catat nomor resi pengiriman di halaman Sampel.`
             : `Keputusan terbaru untuk sampel ${s.rfq.rfqNumber}: ${s.status}.${s.decisionNote ? ` Catatan: "${s.decisionNote}"` : ""}`,
         rows: [
           { label: "Nomor RFQ", value: s.rfq.rfqNumber },
-          ...(s.rfqLot ? [{ label: "Lot", value: `Lot ${s.rfqLot.name}` }] : []),
+          ...(s.rfqLot
+            ? [{ label: "Lot", value: `Lot ${s.rfqLot.name}` }]
+            : []),
           { label: "Status Sampel", value: s.status },
           ...(s.trackingNumber
             ? [{ label: "No. Resi", value: s.trackingNumber }]
@@ -426,7 +432,10 @@ export async function listNotificationsForUser(params: {
           : `${rev.reviewerOrg.name} telah memberikan ulasan untuk order ${rev.order.orderNumber}. Nilai ini bersifat final dan tercatat di rekam jejak Anda.`,
         rows: [
           { label: "Nomor PO", value: rev.order.orderNumber },
-          { label: "Rating", value: `${"★".repeat(rev.rating)} (${rev.rating}/5)` },
+          {
+            label: "Rating",
+            value: `${"★".repeat(rev.rating)} (${rev.rating}/5)`,
+          },
           ...(rev.comment ? [{ label: "Komentar", value: rev.comment }] : []),
         ],
         actionLabel: "Lihat di Order & Dana Escrow",
@@ -490,7 +499,9 @@ export async function listNotificationsForUser(params: {
       items.push({
         id: `umkm-bug:${br.id}:${br.status}`,
         subject: `Tiket Bug ${br.ticketNumber}: ${br.status}`,
-        sender: br.adminNote ? "Admin Platform RantaiNaik" : "Sistem RantaiNaik",
+        sender: br.adminNote
+          ? "Admin Platform RantaiNaik"
+          : "Sistem RantaiNaik",
         recipient: recipientName,
         category: "TIKET",
         statusTag:
@@ -583,7 +594,10 @@ export async function listNotificationsForUser(params: {
         body: `${industryOrgName} merekomendasikan organisasi Anda untuk mengambil Lot ${lotName} (${qtyTotal.toLocaleString("id-ID")} pcs) yang masih terbuka pada pengadaan ${String(d.rfqTitle ?? rfqNumber)}.${note ? ` Catatan pembeli: "${note}"` : ""} Silakan buka formulir penawaran untuk mengonfirmasi harga, kapasitas, dan lead time Anda.`,
         rows: [
           { label: "Nomor RFQ", value: rfqNumber },
-          { label: "Lot Ditawarkan", value: `Lot ${lotName} (${qtyTotal} pcs)` },
+          {
+            label: "Lot Ditawarkan",
+            value: `Lot ${lotName} (${qtyTotal} pcs)`,
+          },
           { label: "Dari Pembeli", value: industryOrgName },
         ],
         actionLabel: `Ajukan Penawaran Lot ${lotName}`,
@@ -678,7 +692,9 @@ export async function listNotificationsForUser(params: {
       }),
       db.rfqAddendum.findMany({
         where: { rfq: { industryOrgId: organizationId } },
-        include: { rfq: { select: { id: true, rfqNumber: true, title: true } } },
+        include: {
+          rfq: { select: { id: true, rfqNumber: true, title: true } },
+        },
         orderBy: { createdAt: "desc" },
         take: 10,
       }),
@@ -785,7 +801,9 @@ export async function listNotificationsForUser(params: {
           { label: "Nomor RFQ", value: s.rfq.rfqNumber },
           { label: "UMKM", value: s.quotation.umkmOrg.name },
           { label: "Status", value: s.status },
-          ...(s.trackingNumber ? [{ label: "No. Resi", value: s.trackingNumber }] : []),
+          ...(s.trackingNumber
+            ? [{ label: "No. Resi", value: s.trackingNumber }]
+            : []),
         ],
         imageUrl: s.documentationUrl,
         actionLabel: "Tinjau Sampel",
@@ -815,7 +833,10 @@ export async function listNotificationsForUser(params: {
           { label: "Status Order", value: o.status },
           { label: "Status Escrow", value: o.escrowStatus },
           { label: "Total Kontrak", value: fmtRp(o.totalAmount) },
-          { label: "Saldo Tertahan", value: fmtRp(o.escrowAccount?.balance ?? 0) },
+          {
+            label: "Saldo Tertahan",
+            value: fmtRp(o.escrowAccount?.balance ?? 0),
+          },
         ],
         actionLabel: "Buka Rincian PO",
         actionHref: `/industri/order/${o.id}`,
@@ -862,7 +883,10 @@ export async function listNotificationsForUser(params: {
           : `${rev.reviewerOrg.name} telah memberikan ulasan untuk order ${rev.order.orderNumber} yang langsung tampil pada Rekam Jejak Pembeli.`,
         rows: [
           { label: "Nomor PO", value: rev.order.orderNumber },
-          { label: "Rating", value: `${"★".repeat(rev.rating)} (${rev.rating}/5)` },
+          {
+            label: "Rating",
+            value: `${"★".repeat(rev.rating)} (${rev.rating}/5)`,
+          },
           ...(rev.comment ? [{ label: "Komentar", value: rev.comment }] : []),
         ],
         actionLabel: "Lihat di Rincian PO",
@@ -922,7 +946,9 @@ export async function listNotificationsForUser(params: {
       items.push({
         id: `ind-bug:${br.id}:${br.status}`,
         subject: `Tiket Bug ${br.ticketNumber}: ${br.status}`,
-        sender: br.adminNote ? "Admin Platform RantaiNaik" : "Sistem RantaiNaik",
+        sender: br.adminNote
+          ? "Admin Platform RantaiNaik"
+          : "Sistem RantaiNaik",
         recipient: recipientName,
         category: "TIKET",
         statusTag:
@@ -961,7 +987,9 @@ export async function listNotificationsForUser(params: {
       items.push({
         id: `ind-ms:${ms.id}:${ms.status}:${ms.updatedAt.toISOString()}`,
         subject: `Milestone ${ms.stage} → ${displayStatus} (${ms.order.orderNumber})`,
-        sender: isReturnStage ? "Sistem Retur RantaiNaik" : ms.order.umkmOrg.name,
+        sender: isReturnStage
+          ? "Sistem Retur RantaiNaik"
+          : ms.order.umkmOrg.name,
         recipient: recipientName,
         category: "MILESTONE",
         statusTag:
@@ -1029,7 +1057,10 @@ export async function listNotificationsForUser(params: {
           where: { status: { not: "RESOLVED" } },
           include: {
             order: {
-              select: { orderNumber: true, umkmOrg: { select: { name: true } } },
+              select: {
+                orderNumber: true,
+                umkmOrg: { select: { name: true } },
+              },
             },
           },
           orderBy: { createdAt: "desc" },
@@ -1111,7 +1142,8 @@ export async function listNotificationsForUser(params: {
         sender: "Sistem Escrow RantaiNaik",
         recipient: "Admin Platform",
         category: "ESCROW",
-        statusTag: entry.type === "FUND_IN" || entry.type === "FEE" ? "SUCCESS" : "INFO",
+        statusTag:
+          entry.type === "FUND_IN" || entry.type === "FEE" ? "SUCCESS" : "INFO",
         preview: `Nominal ${fmtRp(entry.amount)} · Saldo akhir ${fmtRp(entry.balanceAfter)}`,
         body: `Tercatat mutasi baru pada buku besar escrow append-only.`,
         rows: [
@@ -1141,7 +1173,10 @@ export async function listNotificationsForUser(params: {
           { label: "Nomor PO", value: rev.order.orderNumber },
           { label: "Pengulas", value: rev.reviewerOrg.name },
           { label: "Yang Diulas", value: rev.revieweeOrg.name },
-          { label: "Rating", value: `${"★".repeat(rev.rating)} (${rev.rating}/5)` },
+          {
+            label: "Rating",
+            value: `${"★".repeat(rev.rating)} (${rev.rating}/5)`,
+          },
           ...(rev.comment ? [{ label: "Komentar", value: rev.comment }] : []),
         ],
         actionLabel: "Buka Audit Log Sistem",

@@ -40,7 +40,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
       "Badge akun di sidebar menampilkan ✓ Verified, banner kuning PENDING hilang, tombol 'Kirim Penawaran' (UMKM) dan 'Buat RFQ Baru' (Industri) menjadi aktif.",
     whatIfs: [
       {
-        condition: "Tombol 'Kirim Penawaran' berwarna abu-abu / terkunci (BR-01)",
+        condition:
+          "Tombol 'Kirim Penawaran' berwarna abu-abu / terkunci (BR-01)",
         cause:
           "Status organisasi masih PENDING, REJECTED, atau belum mengunggah dokumen wajib.",
         steps: [
@@ -51,7 +52,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
         ],
       },
       {
-        condition: "Tombol 'Buat RFQ Baru' terkunci ('Posting Terkunci (BR-01)')",
+        condition:
+          "Tombol 'Buat RFQ Baru' terkunci ('Posting Terkunci (BR-01)')",
         cause: "Akun Industri belum diverifikasi oleh Admin platform.",
         steps: [
           "Buka menu Profil & Legalitas (/industri/profil) dan pastikan NIB/NPWP terunggah.",
@@ -82,8 +84,10 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
       "Setelah dokumen baru diverifikasi Admin, skor Readiness otomatis meningkat pada komponen Legalitas/Mutu.",
     whatIfs: [
       {
-        condition: "Skor Legalitas / Mutu tiba-tiba turun padahal dokumen pernah diunggah",
-        cause: "Salah satu dokumen atau sertifikasi melewati batas tanggal validUntil.",
+        condition:
+          "Skor Legalitas / Mutu tiba-tiba turun padahal dokumen pernah diunggah",
+        cause:
+          "Salah satu dokumen atau sertifikasi melewati batas tanggal validUntil.",
         steps: [
           "Buka /umkm/readiness dan cek daftar rekomendasi perbaikan.",
           "Perbarui dokumen yang kedaluwarsa di /umkm/profil.",
@@ -115,7 +119,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
     whatIfs: [
       {
         condition: "Muncul halaman 'Akses Terbatas' saat membuka tautan RFQ",
-        cause: "RFQ bersifat UNDANGAN dan akun UMKM Anda belum terdaftar pada daftar undangan.",
+        cause:
+          "RFQ bersifat UNDANGAN dan akun UMKM Anda belum terdaftar pada daftar undangan.",
         steps: [
           "Periksa kembali kotak masuk notifikasi Anda apakah benar mendapat undangan untuk nomor RFQ tersebut.",
           "Jika ingin mengikuti tender tersebut, pastikan profil kapabilitas dan kota Anda lengkap agar muncul pada daftar rekomendasi Industri.",
@@ -147,15 +152,18 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
       "Sub-order terpisah terbentuk untuk tiap lot pemenang (berada dalam 1 grup Order Induk), dan tombol pada masing-masing kartu penawaran berubah menjadi 'Lihat Rincian PO →' ke orderId miliknya sendiri.",
     whatIfs: [
       {
-        condition: "Lot A sudah punya pemenang, apakah Lot B masih bisa ditawar UMKM lain?",
-        cause: "Ya — selama masih ada lot OPEN, RFQ berstatus AWARDED_PARTIAL dan tetap muncul di /umkm/rfq.",
+        condition:
+          "Lot A sudah punya pemenang, apakah Lot B masih bisa ditawar UMKM lain?",
+        cause:
+          "Ya — selama masih ada lot OPEN, RFQ berstatus AWARDED_PARTIAL dan tetap muncul di /umkm/rfq.",
         steps: [
           "Buka /umkm/rfq dan cari RFQ berbadge 'Awarded Partial · Sisa X/Y Lot'.",
           "Lot yang sudah WON otomatis terkunci; centang dan tawar lot yang masih OPEN.",
         ],
       },
       {
-        condition: "Tidak ada 1 UMKM yang sanggup mengerjakan penuh satu lot yang tersisa",
+        condition:
+          "Tidak ada 1 UMKM yang sanggup mengerjakan penuh satu lot yang tersisa",
         cause: "Kapasitas lot terlalu besar bagi satu mitra.",
         steps: [
           "Di /industri/penawaran, lihat strip 'Lot Masih Terbuka' di atas daftar evaluasi.",
@@ -172,7 +180,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
         ],
       },
       {
-        condition: "Satu lot gagal QC, apakah lot pemenang lain ikut dibatalkan?",
+        condition:
+          "Satu lot gagal QC, apakah lot pemenang lain ikut dibatalkan?",
         cause: "Tidak — setiap lot memiliki sub-order dan escrow terpisah.",
         steps: [
           "Industri membuka detail PO khusus lot yang gagal.",
@@ -204,8 +213,10 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
       "Addendum tampil terstruktur (nama field, nilai sebelum → sesudah) di tab Addendum Resmi dan tidak dalam bentuk JSON mentah. Status penawaran UMKM berubah dari NEEDS_CONFIRMATION kembali aktif.",
     whatIfs: [
       {
-        condition: "Addendum sudah dibuat Industri tetapi belum muncul di daftar konfirmasi UMKM",
-        cause: "Penawaran UMKM sebelumnya masih berstatus DRAFT atau halaman belum di-refresh.",
+        condition:
+          "Addendum sudah dibuat Industri tetapi belum muncul di daftar konfirmasi UMKM",
+        cause:
+          "Penawaran UMKM sebelumnya masih berstatus DRAFT atau halaman belum di-refresh.",
         steps: [
           "Pastikan penawaran UMKM sudah berstatus SUBMITTED (bukan DRAFT).",
           "Refresh halaman /umkm/penawaran atau buka detail RFQ tab Addendum Resmi.",
@@ -213,8 +224,10 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
         ],
       },
       {
-        condition: "Industri tidak bisa memilih pemenang dari penawaran berstatus NEEDS_CONFIRMATION",
-        cause: "UMKM belum menyetujui perubahan spesifikasi pada addendum terbaru.",
+        condition:
+          "Industri tidak bisa memilih pemenang dari penawaran berstatus NEEDS_CONFIRMATION",
+        cause:
+          "UMKM belum menyetujui perubahan spesifikasi pada addendum terbaru.",
         steps: [
           "Minta UMKM (atau tunggu notifikasi) menekan tombol 'Konfirmasi Tetap Berlaku' atau mengirim revisi di /umkm/penawaran.",
           "Setelah status penawaran kembali valid, tombol penetapan pemenang aktif kembali.",
@@ -227,7 +240,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
   },
   {
     ruleCode: "7.4.3",
-    title: "Validasi Pengiriman Penawaran, Tenggat Waktu & Kapasitas (Q-01 s.d. Q-11)",
+    title:
+      "Validasi Pengiriman Penawaran, Tenggat Waktu & Kapasitas (Q-01 s.d. Q-11)",
     category: "Penawaran & Sampel",
     roleScope: "UMKM",
     summary:
@@ -321,7 +335,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
       "Catatan revisi tampil jelas di sisi UMKM dan versi penawaran bertambah. Penarikan penawaran mengubah status menjadi WITHDRAWN dan mencatat log.",
     whatIfs: [
       {
-        condition: "Tombol 'Minta Revisi' sudah tidak tersedia di sisi Industri",
+        condition:
+          "Tombol 'Minta Revisi' sudah tidak tersedia di sisi Industri",
         cause: "Putaran revisi sudah digunakan 1 kali sesuai batas BR-03.",
         steps: [
           "Tinjau penawaran revisi (v2) yang sudah dikirim UMKM.",
@@ -351,8 +366,10 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
       "Status sampel berubah sesuai keputusan dan muncul badge 'Sampel: APPROVED' pada kartu evaluasi penawaran serta notifikasi lengkap dengan pratinjau gambar.",
     whatIfs: [
       {
-        condition: "Tidak bisa menetapkan pemenang karena sampel belum disetujui",
-        cause: "RFQ mewajibkan sampel pra-produksi dan status sampel belum APPROVED.",
+        condition:
+          "Tidak bisa menetapkan pemenang karena sampel belum disetujui",
+        cause:
+          "RFQ mewajibkan sampel pra-produksi dan status sampel belum APPROVED.",
         steps: [
           "Buka /industri/sampel dan selesaikan peninjauan sampel terlebih dahulu.",
           "Jika sampel ditolak, pilih kandidat lain yang sampelnya sudah disetujui.",
@@ -383,7 +400,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
       "PO baru muncul terpisah di /industri/order dan /umkm/order dengan status AWAITING_FUNDING (tidak menimpa PO lot sebelumnya).",
     whatIfs: [
       {
-        condition: "Tombol 'Terbitkan PO & Order' masih muncul padahal PO sudah dibuat",
+        condition:
+          "Tombol 'Terbitkan PO & Order' masih muncul padahal PO sudah dibuat",
         cause: "Halaman belum tersinkronisasi atau terjadi cache browser.",
         steps: [
           "Lakukan hard refresh (Ctrl + Shift + R) pada /industri/penawaran.",
@@ -398,7 +416,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
   },
   {
     ruleCode: "BR-09",
-    title: "Pendanaan Escrow 100%, Termin Kustom, Kunci Tahap Produksi & Reset Progres",
+    title:
+      "Pendanaan Escrow 100%, Termin Kustom, Kunci Tahap Produksi & Reset Progres",
     category: "Order & Escrow",
     roleScope: "BOTH",
     summary:
@@ -417,8 +436,10 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
       "Status order berubah AWAITING_FUNDING → CONFIRMED → MATERIAL_READY, milestone 1. BAHAN_TIBA disorot hijau (RELEASED), setiap update memicu notifikasi kategori MILESTONE, dan /admin/ledger berstatus 'REKONSILIASI SEIMBANG'.",
     whatIfs: [
       {
-        condition: "Milestone 2–5 tertulis 'Menunggu rilis dana tahap 1' di /umkm/order",
-        cause: "Industri belum mengonfirmasi bahan tiba dan merilis dana tahap 1.",
+        condition:
+          "Milestone 2–5 tertulis 'Menunggu rilis dana tahap 1' di /umkm/order",
+        cause:
+          "Industri belum mengonfirmasi bahan tiba dan merilis dana tahap 1.",
         steps: [
           "Pastikan UMKM sudah melaporkan milestone 1. BAHAN_TIBA sebagai COMPLETE.",
           "Minta Industri membuka /industri/order/[id] lalu klik 'Konfirmasi Bahan Tiba & Rilis XX%'.",
@@ -436,7 +457,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
       },
       {
         condition: "Input rekening pencairan tidak bisa diketik di /umkm/order",
-        cause: "Data rekening sudah tersimpan dan sengaja dikunci untuk keamanan.",
+        cause:
+          "Data rekening sudah tersimpan dan sengaja dikunci untuk keamanan.",
         steps: [
           "Klik tombol 'Edit Rekening' di sebelah kanan form rekening.",
           "Ubah bank/nomor/atas nama, lalu klik 'Simpan Rekening' kembali.",
@@ -444,7 +466,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
       },
       {
         condition: "Status di /admin/ledger tidak seimbang",
-        cause: "Ada selisih antara total FUND_IN dengan (RELEASE + FEE + REFUND + saldo tertahan).",
+        cause:
+          "Ada selisih antara total FUND_IN dengan (RELEASE + FEE + REFUND + saldo tertahan).",
         steps: [
           "Catat idempotency key dan nomor PO yang tampil pada tabel mutasi.",
           "Jangan mengubah/menghapus baris ledger secara manual (append-only); koreksi wajib melalui transaksi reversal resmi dan audit log.",
@@ -477,14 +500,16 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
     whatIfs: [
       {
         condition: "Kotak 'Penerimaan dan QC' belum menampilkan form input",
-        cause: "UMKM belum menekan tombol 'Tandai Sudah Dikirim' atau Industri belum klik 'Konfirmasi barang diterima'.",
+        cause:
+          "UMKM belum menekan tombol 'Tandai Sudah Dikirim' atau Industri belum klik 'Konfirmasi barang diterima'.",
         steps: [
           "Pastikan UMKM sudah menandai order sebagai SHIPPED di /umkm/order.",
           "Setelah status SHIPPED, Industri klik 'Konfirmasi barang diterima' sehingga status menjadi RECEIVED dan form QC terbuka.",
         ],
       },
       {
-        condition: "Baris ukuran pada form QC berwarna merah dan ditolak saat disimpan",
+        condition:
+          "Baris ukuran pada form QC berwarna merah dan ditolak saat disimpan",
         cause: "Total Diterima + Reject melebihi angka pada kolom Dipesan.",
         steps: [
           "Kurangi nilai Diterima atau Reject agar jumlah keduanya tidak melebihi kuantitas Dipesan.",
@@ -516,15 +541,18 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
     whatIfs: [
       {
         condition: "Nominal tuntutan ditolak saat mengajukan sengketa",
-        cause: "Nominal yang diisi melebihi sisa saldo escrow yang masih tertahan.",
+        cause:
+          "Nominal yang diisi melebihi sisa saldo escrow yang masih tertahan.",
         steps: [
           "Periksa angka saldo tertahan pada detail PO atau teks bantuan di bawah kolom nominal.",
           "Isi nominal tidak melebihi saldo tersebut (atau pilih 'Refund penuh' agar terisi otomatis).",
         ],
       },
       {
-        condition: "Order COMPLETED / saldo escrow Rp0 tidak muncul di dropdown sengketa",
-        cause: "Sesuai kebijakan keamanan escrow, sengketa hanya dapat dibuka pada order yang masih memiliki saldo escrow tertahan (> Rp0) dan belum RELEASED.",
+        condition:
+          "Order COMPLETED / saldo escrow Rp0 tidak muncul di dropdown sengketa",
+        cause:
+          "Sesuai kebijakan keamanan escrow, sengketa hanya dapat dibuka pada order yang masih memiliki saldo escrow tertahan (> Rp0) dan belum RELEASED.",
         steps: [
           "Periksa status escrow pada rincian PO — bila sudah RELEASED dan saldo Rp0, transaksi telah selesai penuh.",
           "Bila terjadi kendala pasca-order selesai, gunakan kotak Laporan Bug atau ulasan dua arah (BR-04) untuk dokumentasi.",
@@ -532,7 +560,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
       },
       {
         condition: "Form pembatalan sebelum bahan tiba tidak tampil",
-        cause: "Order sudah masuk tahap bahan tiba/produksi atau sudah berstatus COMPLETED.",
+        cause:
+          "Order sudah masuk tahap bahan tiba/produksi atau sudah berstatus COMPLETED.",
         steps: [
           "Untuk order yang sudah berjalan, gunakan pengajuan pembatalan berbasis bukti atau tombol 'Buka Sengketa'.",
           "Untuk order COMPLETED, transaksi telah ditutup penuh dan tidak dapat dibatalkan.",
@@ -563,7 +592,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
     whatIfs: [
       {
         condition: "Kotak 'Ulasan Dua Arah' tidak muncul di halaman order",
-        cause: "Order belum berstatus COMPLETED (mis. masih SHIPPED atau IN_PRODUCTION).",
+        cause:
+          "Order belum berstatus COMPLETED (mis. masih SHIPPED atau IN_PRODUCTION).",
         steps: [
           "Selesaikan tahapan pengiriman dan QC hingga status order berubah menjadi COMPLETED.",
           "Refresh halaman order; panel ulasan akan langsung tampil.",
@@ -593,7 +623,8 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
     whatIfs: [
       {
         condition: "Metrik masih tertulis 'Belum ada ulasan' atau '0 / 0'",
-        cause: "Perusahaan industri tersebut belum memiliki order selesai yang diulas mitra UMKM.",
+        cause:
+          "Perusahaan industri tersebut belum memiliki order selesai yang diulas mitra UMKM.",
         steps: [
           "Tetap periksa status VERIFIED dan jaminan pendanaan 100% escrow sebelum menawar.",
         ],

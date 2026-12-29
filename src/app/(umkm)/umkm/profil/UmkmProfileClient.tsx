@@ -543,9 +543,7 @@ export function UmkmProfileClient({
                     Menunggu Verifikasi
                   </StatusBadge>
                 )}
-                <StatusBadge
-                  variant={rep.readinessTier ? "info" : "neutral"}
-                >
+                <StatusBadge variant={rep.readinessTier ? "info" : "neutral"}>
                   {rep.readinessTier
                     ? `Tier: ${tierLabels[rep.readinessTier] ?? rep.readinessTier}`
                     : "Tier: Belum Dinilai"}
@@ -1753,8 +1751,8 @@ export function UmkmProfileClient({
                   className="w-full rounded-[4px] border border-[#8B93A1] bg-white p-2 text-xs text-[#0E1422] focus:border-[#2862E0] focus:outline-none focus:ring-1 focus:ring-[#2862E0]"
                 />
                 <span className="text-[10px] text-[#5B6475]">
-                  Sistem akan otomatis memberi tanda bila sisa masa berlaku ≤
-                  30 hari.
+                  Sistem akan otomatis memberi tanda bila sisa masa berlaku ≤ 30
+                  hari.
                 </span>
               </div>
 

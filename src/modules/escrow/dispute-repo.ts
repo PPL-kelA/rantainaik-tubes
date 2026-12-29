@@ -190,187 +190,190 @@ export async function decideDisputeInDb(input: {
     throw new Error("Alasan keputusan wajib diisi");
   }
 
-  return db.$transaction(async (tx) => {
-    const dispute = await tx.dispute.findUnique({
-      where: { id: input.disputeId },
-      include: {
-        order: {
-          include: {
-            escrowAccount: true,
-            rfq: { select: { industryOrgId: true } },
+  return db.$transaction(
+    async (tx) => {
+      const dispute = await tx.dispute.findUnique({
+        where: { id: input.disputeId },
+        include: {
+          order: {
+            include: {
+              escrowAccount: true,
+              rfq: { select: { industryOrgId: true } },
+            },
           },
         },
-      },
-    });
-    if (
-      !dispute ||
-      dispute.status === "RESOLVED" ||
-      !dispute.order.escrowAccount
-    ) {
-      throw new Error("Sengketa tidak ditemukan atau sudah diputus");
-    }
-    const account = dispute.order.escrowAccount;
-    if (account.balance !== dispute.frozenAmount) {
-      throw new Error("Saldo escrow berubah sejak sengketa dibuka");
-    }
-
-    if (input.decision === "REWORK_FIRST") {
-      if (!input.reworkDueAt || input.reworkDueAt <= new Date()) {
-        throw new Error("Tenggat rework harus berada di masa depan");
+      });
+      if (
+        !dispute ||
+        dispute.status === "RESOLVED" ||
+        !dispute.order.escrowAccount
+      ) {
+        throw new Error("Sengketa tidak ditemukan atau sudah diputus");
       }
-      await tx.order.update({
-        where: { id: dispute.orderId },
-        data: {
-          status: "REWORK",
-          escrowStatus: dispute.previousEscrowStatus,
-          reworkDueAt: input.reworkDueAt,
+      const account = dispute.order.escrowAccount;
+      if (account.balance !== dispute.frozenAmount) {
+        throw new Error("Saldo escrow berubah sejak sengketa dibuka");
+      }
+
+      if (input.decision === "REWORK_FIRST") {
+        if (!input.reworkDueAt || input.reworkDueAt <= new Date()) {
+          throw new Error("Tenggat rework harus berada di masa depan");
+        }
+        await tx.order.update({
+          where: { id: dispute.orderId },
+          data: {
+            status: "REWORK",
+            escrowStatus: dispute.previousEscrowStatus,
+            reworkDueAt: input.reworkDueAt,
+          },
+        });
+        await tx.dispute.update({
+          where: { id: dispute.id },
+          data: {
+            status: "RESOLVED",
+            decision: input.decision,
+            decisionReason: input.decisionReason.trim(),
+            decidedByUserId: input.actorId,
+            decidedAt: new Date(),
+            reworkDueAt: input.reworkDueAt,
+          },
+        });
+        await updateOrderGroupStatus(tx, dispute.order.orderGroupId);
+        await writeAudit(tx, dispute.id, "DISPUTE_DECIDED", input.actorId, {
+          decision: input.decision,
+          reason: input.decisionReason.trim(),
+          reworkDueAt: input.reworkDueAt.toISOString(),
+        });
+        return {
+          disputeId: dispute.id,
+          supplierOrgId: dispute.order.umkmOrgId,
+          buyerOrgId: dispute.order.rfq.industryOrgId,
+          releasedAmount: BigInt(0),
+          refundedAmount: BigInt(0),
+        };
+      }
+
+      let releaseGrossAmount = BigInt(0);
+      let refundAmount = BigInt(0);
+      if (input.decision === "RELEASE_FULL") {
+        releaseGrossAmount = dispute.frozenAmount;
+      } else if (input.decision === "REFUND_FULL") {
+        refundAmount = dispute.frozenAmount;
+      } else {
+        releaseGrossAmount = input.splitReleaseGross ?? BigInt(-1);
+        refundAmount = input.splitRefundAmount ?? BigInt(-1);
+        const split = validateSplitAmounts(
+          dispute.frozenAmount,
+          releaseGrossAmount,
+          refundAmount
+        );
+        if (!split.isValid)
+          throw new Error(split.error ?? "Pembagian dana tidak valid");
+      }
+
+      const commission = commissionOnGrossAmount(
+        releaseGrossAmount,
+        input.commissionPercent
+      );
+      const payout = releaseGrossAmount - commission;
+      let balance = dispute.frozenAmount;
+      const entries = [];
+      if (releaseGrossAmount > BigInt(0)) {
+        entries.push({
+          escrowAccountId: account.id,
+          type: "RELEASE" as const,
+          amount: payout,
+          balanceBefore: balance,
+          balanceAfter: balance - payout,
+          referenceId: dispute.id,
+          idempotencyKey: `dispute-release:${dispute.id}`,
+          createdBy: input.actorId,
+        });
+        balance -= payout;
+        entries.push({
+          escrowAccountId: account.id,
+          type: "FEE" as const,
+          amount: commission,
+          balanceBefore: balance,
+          balanceAfter: balance - commission,
+          referenceId: dispute.id,
+          idempotencyKey: `dispute-fee:${dispute.id}`,
+          createdBy: input.actorId,
+        });
+        balance -= commission;
+      }
+      if (refundAmount > BigInt(0)) {
+        entries.push({
+          escrowAccountId: account.id,
+          type: "REFUND" as const,
+          amount: refundAmount,
+          balanceBefore: balance,
+          balanceAfter: balance - refundAmount,
+          referenceId: dispute.id,
+          idempotencyKey: `dispute-refund:${dispute.id}`,
+          createdBy: input.actorId,
+        });
+        balance -= refundAmount;
+      }
+      if (balance !== BigInt(0)) {
+        throw new Error("Ledger tidak seimbang setelah keputusan sengketa");
+      }
+
+      const claimed = await tx.order.updateMany({
+        where: {
+          id: dispute.orderId,
+          escrowStatus: "DISPUTED",
+          escrowAccount: { is: { balance: dispute.frozenAmount } },
         },
+        data: {
+          status:
+            refundAmount === dispute.frozenAmount ? "CANCELLED" : "COMPLETED",
+          escrowStatus:
+            releaseGrossAmount > BigInt(0) && refundAmount > BigInt(0)
+              ? "PARTIALLY_REFUNDED"
+              : refundAmount > BigInt(0)
+                ? "REFUNDED"
+                : "RELEASED",
+        },
+      });
+      if (claimed.count !== 1) {
+        throw new Error("Dana escrow berubah saat keputusan diproses");
+      }
+      await tx.escrowLedgerEntry.createMany({ data: entries });
+      await tx.escrowAccount.update({
+        where: { id: account.id },
+        data: { balance: BigInt(0) },
       });
       await tx.dispute.update({
         where: { id: dispute.id },
         data: {
           status: "RESOLVED",
           decision: input.decision,
+          splitCompensation:
+            input.decision === "SPLIT" ? releaseGrossAmount : null,
           decisionReason: input.decisionReason.trim(),
           decidedByUserId: input.actorId,
           decidedAt: new Date(),
-          reworkDueAt: input.reworkDueAt,
         },
       });
       await updateOrderGroupStatus(tx, dispute.order.orderGroupId);
       await writeAudit(tx, dispute.id, "DISPUTE_DECIDED", input.actorId, {
         decision: input.decision,
         reason: input.decisionReason.trim(),
-        reworkDueAt: input.reworkDueAt.toISOString(),
+        releaseGrossAmount: releaseGrossAmount.toString(),
+        commission: commission.toString(),
+        refundAmount: refundAmount.toString(),
       });
       return {
         disputeId: dispute.id,
         supplierOrgId: dispute.order.umkmOrgId,
         buyerOrgId: dispute.order.rfq.industryOrgId,
-        releasedAmount: BigInt(0),
-        refundedAmount: BigInt(0),
+        releasedAmount: payout,
+        refundedAmount: refundAmount,
       };
-    }
-
-    let releaseGrossAmount = BigInt(0);
-    let refundAmount = BigInt(0);
-    if (input.decision === "RELEASE_FULL") {
-      releaseGrossAmount = dispute.frozenAmount;
-    } else if (input.decision === "REFUND_FULL") {
-      refundAmount = dispute.frozenAmount;
-    } else {
-      releaseGrossAmount = input.splitReleaseGross ?? BigInt(-1);
-      refundAmount = input.splitRefundAmount ?? BigInt(-1);
-      const split = validateSplitAmounts(
-        dispute.frozenAmount,
-        releaseGrossAmount,
-        refundAmount
-      );
-      if (!split.isValid)
-        throw new Error(split.error ?? "Pembagian dana tidak valid");
-    }
-
-    const commission = commissionOnGrossAmount(
-      releaseGrossAmount,
-      input.commissionPercent
-    );
-    const payout = releaseGrossAmount - commission;
-    let balance = dispute.frozenAmount;
-    const entries = [];
-    if (releaseGrossAmount > BigInt(0)) {
-      entries.push({
-        escrowAccountId: account.id,
-        type: "RELEASE" as const,
-        amount: payout,
-        balanceBefore: balance,
-        balanceAfter: balance - payout,
-        referenceId: dispute.id,
-        idempotencyKey: `dispute-release:${dispute.id}`,
-        createdBy: input.actorId,
-      });
-      balance -= payout;
-      entries.push({
-        escrowAccountId: account.id,
-        type: "FEE" as const,
-        amount: commission,
-        balanceBefore: balance,
-        balanceAfter: balance - commission,
-        referenceId: dispute.id,
-        idempotencyKey: `dispute-fee:${dispute.id}`,
-        createdBy: input.actorId,
-      });
-      balance -= commission;
-    }
-    if (refundAmount > BigInt(0)) {
-      entries.push({
-        escrowAccountId: account.id,
-        type: "REFUND" as const,
-        amount: refundAmount,
-        balanceBefore: balance,
-        balanceAfter: balance - refundAmount,
-        referenceId: dispute.id,
-        idempotencyKey: `dispute-refund:${dispute.id}`,
-        createdBy: input.actorId,
-      });
-      balance -= refundAmount;
-    }
-    if (balance !== BigInt(0)) {
-      throw new Error("Ledger tidak seimbang setelah keputusan sengketa");
-    }
-
-    const claimed = await tx.order.updateMany({
-      where: {
-        id: dispute.orderId,
-        escrowStatus: "DISPUTED",
-        escrowAccount: { is: { balance: dispute.frozenAmount } },
-      },
-      data: {
-        status:
-          refundAmount === dispute.frozenAmount ? "CANCELLED" : "COMPLETED",
-        escrowStatus:
-          releaseGrossAmount > BigInt(0) && refundAmount > BigInt(0)
-            ? "PARTIALLY_REFUNDED"
-            : refundAmount > BigInt(0)
-              ? "REFUNDED"
-              : "RELEASED",
-      },
-    });
-    if (claimed.count !== 1) {
-      throw new Error("Dana escrow berubah saat keputusan diproses");
-    }
-    await tx.escrowLedgerEntry.createMany({ data: entries });
-    await tx.escrowAccount.update({
-      where: { id: account.id },
-      data: { balance: BigInt(0) },
-    });
-    await tx.dispute.update({
-      where: { id: dispute.id },
-      data: {
-        status: "RESOLVED",
-        decision: input.decision,
-        splitCompensation:
-          input.decision === "SPLIT" ? releaseGrossAmount : null,
-        decisionReason: input.decisionReason.trim(),
-        decidedByUserId: input.actorId,
-        decidedAt: new Date(),
-      },
-    });
-    await updateOrderGroupStatus(tx, dispute.order.orderGroupId);
-    await writeAudit(tx, dispute.id, "DISPUTE_DECIDED", input.actorId, {
-      decision: input.decision,
-      reason: input.decisionReason.trim(),
-      releaseGrossAmount: releaseGrossAmount.toString(),
-      commission: commission.toString(),
-      refundAmount: refundAmount.toString(),
-    });
-    return {
-      disputeId: dispute.id,
-      supplierOrgId: dispute.order.umkmOrgId,
-      buyerOrgId: dispute.order.rfq.industryOrgId,
-      releasedAmount: payout,
-      refundedAmount: refundAmount,
-    };
-  }, { maxWait: 10000, timeout: 25000 });
+    },
+    { maxWait: 10000, timeout: 25000 }
+  );
 }
 
 export async function getOrderForDisputeEligibility(orderId: string) {

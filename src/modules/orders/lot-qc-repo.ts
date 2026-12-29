@@ -107,58 +107,61 @@ export async function cancelFailedLotInDb(input: {
   industryOrgId: string;
   actorId: string;
 }) {
-  return db.$transaction(async (tx) => {
-    const order = await assertIndustryLotFailure(
-      tx,
-      input.orderId,
-      input.industryOrgId
-    );
-    const account = order.escrowAccount;
-    if (!account) throw new Error("Escrow lot tidak ditemukan");
-    await refundBalance(
-      tx,
-      order.id,
-      account,
-      input.actorId,
-      "lot-cancel-refund"
-    );
-    const updated = await tx.order.updateMany({
-      where: {
-        id: order.id,
-        status: order.status,
-        escrowStatus: { not: "DISPUTED" },
-      },
-      data: {
-        status: "CANCELLED",
-        escrowStatus:
-          account.balance > BigInt(0)
-            ? order.escrowStatus === "PARTIALLY_RELEASED"
-              ? "PARTIALLY_REFUNDED"
-              : "REFUNDED"
-            : order.escrowStatus,
-      },
-    });
-    if (updated.count !== 1)
-      throw new Error("Status lot berubah saat pembatalan");
-    await updateGroupStatus(tx, order.orderGroupId);
-    await tx.auditLog.create({
-      data: {
-        entity: "ORDER",
-        entityId: order.id,
-        action: "FAILED_LOT_CANCELLED",
-        actorId: input.actorId,
-        details: {
-          lotId: order.rfqLotId,
-          remainingRefund: account.balance.toString(),
+  return db.$transaction(
+    async (tx) => {
+      const order = await assertIndustryLotFailure(
+        tx,
+        input.orderId,
+        input.industryOrgId
+      );
+      const account = order.escrowAccount;
+      if (!account) throw new Error("Escrow lot tidak ditemukan");
+      await refundBalance(
+        tx,
+        order.id,
+        account,
+        input.actorId,
+        "lot-cancel-refund"
+      );
+      const updated = await tx.order.updateMany({
+        where: {
+          id: order.id,
+          status: order.status,
+          escrowStatus: { not: "DISPUTED" },
         },
-      },
-    });
-    return {
-      orderId: order.id,
-      supplierOrgId: order.umkmOrgId,
-      refundAmount: account.balance,
-    };
-  }, { maxWait: 10000, timeout: 25000 });
+        data: {
+          status: "CANCELLED",
+          escrowStatus:
+            account.balance > BigInt(0)
+              ? order.escrowStatus === "PARTIALLY_RELEASED"
+                ? "PARTIALLY_REFUNDED"
+                : "REFUNDED"
+              : order.escrowStatus,
+        },
+      });
+      if (updated.count !== 1)
+        throw new Error("Status lot berubah saat pembatalan");
+      await updateGroupStatus(tx, order.orderGroupId);
+      await tx.auditLog.create({
+        data: {
+          entity: "ORDER",
+          entityId: order.id,
+          action: "FAILED_LOT_CANCELLED",
+          actorId: input.actorId,
+          details: {
+            lotId: order.rfqLotId,
+            remainingRefund: account.balance.toString(),
+          },
+        },
+      });
+      return {
+        orderId: order.id,
+        supplierOrgId: order.umkmOrgId,
+        refundAmount: account.balance,
+      };
+    },
+    { maxWait: 10000, timeout: 25000 }
+  );
 }
 
 export async function acceptPartialLotInDb(input: {
@@ -167,123 +170,126 @@ export async function acceptPartialLotInDb(input: {
   actorId: string;
   commissionPercent: number;
 }) {
-  return db.$transaction(async (tx) => {
-    const order = await assertIndustryLotFailure(
-      tx,
-      input.orderId,
-      input.industryOrgId
-    );
-    const account = order.escrowAccount;
-    if (!account) throw new Error("Escrow lot tidak ditemukan");
-    const qc = order.qcRecords[0];
-    if (!qc) throw new Error("Catatan QC lot tidak ditemukan");
-    const acceptedBySize = readCountMap(qc.acceptedBySize);
-    const rejectedBySize = readCountMap(qc.rejectedBySize);
-    const accepted = Object.values(acceptedBySize).reduce(
-      (sum, qty) => sum + qty,
-      0
-    );
-    const rejected = Object.values(rejectedBySize).reduce(
-      (sum, qty) => sum + qty,
-      0
-    );
-    if (accepted === 0) {
-      throw new Error(
-        "Tidak ada jumlah diterima; batalkan lot atau ajukan sengketa"
+  return db.$transaction(
+    async (tx) => {
+      const order = await assertIndustryLotFailure(
+        tx,
+        input.orderId,
+        input.industryOrgId
       );
-    }
-    const settlement = calculatePartialAcceptance(
-      account.balance,
-      accepted,
-      rejected
-    );
-    const commission = commissionOnGrossAmount(
-      settlement.releaseGrossAmount,
-      input.commissionPercent
-    );
-    const payout = settlement.releaseGrossAmount - commission;
-    const escrowStatus =
-      settlement.refundAmount > BigInt(0) ? "PARTIALLY_REFUNDED" : "RELEASED";
-    const claimed = await tx.order.updateMany({
-      where: {
-        id: order.id,
-        status: order.status,
-        escrowStatus: { not: "DISPUTED" },
-        escrowAccount: { is: { balance: account.balance } },
-      },
-      data: { status: "COMPLETED", escrowStatus },
-    });
-    if (claimed.count !== 1) throw new Error("Saldo atau status lot berubah");
-    const balanceUpdate = await tx.escrowAccount.updateMany({
-      where: { id: account.id, balance: account.balance },
-      data: { balance: BigInt(0) },
-    });
-    if (balanceUpdate.count !== 1) throw new Error("Saldo escrow berubah");
+      const account = order.escrowAccount;
+      if (!account) throw new Error("Escrow lot tidak ditemukan");
+      const qc = order.qcRecords[0];
+      if (!qc) throw new Error("Catatan QC lot tidak ditemukan");
+      const acceptedBySize = readCountMap(qc.acceptedBySize);
+      const rejectedBySize = readCountMap(qc.rejectedBySize);
+      const accepted = Object.values(acceptedBySize).reduce(
+        (sum, qty) => sum + qty,
+        0
+      );
+      const rejected = Object.values(rejectedBySize).reduce(
+        (sum, qty) => sum + qty,
+        0
+      );
+      if (accepted === 0) {
+        throw new Error(
+          "Tidak ada jumlah diterima; batalkan lot atau ajukan sengketa"
+        );
+      }
+      const settlement = calculatePartialAcceptance(
+        account.balance,
+        accepted,
+        rejected
+      );
+      const commission = commissionOnGrossAmount(
+        settlement.releaseGrossAmount,
+        input.commissionPercent
+      );
+      const payout = settlement.releaseGrossAmount - commission;
+      const escrowStatus =
+        settlement.refundAmount > BigInt(0) ? "PARTIALLY_REFUNDED" : "RELEASED";
+      const claimed = await tx.order.updateMany({
+        where: {
+          id: order.id,
+          status: order.status,
+          escrowStatus: { not: "DISPUTED" },
+          escrowAccount: { is: { balance: account.balance } },
+        },
+        data: { status: "COMPLETED", escrowStatus },
+      });
+      if (claimed.count !== 1) throw new Error("Saldo atau status lot berubah");
+      const balanceUpdate = await tx.escrowAccount.updateMany({
+        where: { id: account.id, balance: account.balance },
+        data: { balance: BigInt(0) },
+      });
+      if (balanceUpdate.count !== 1) throw new Error("Saldo escrow berubah");
 
-    let balance = account.balance;
-    const entries = [];
-    if (settlement.releaseGrossAmount > BigInt(0)) {
-      entries.push({
-        escrowAccountId: account.id,
-        type: "RELEASE" as const,
-        amount: payout,
-        balanceBefore: balance,
-        balanceAfter: balance - payout,
-        referenceId: qc.id,
-        idempotencyKey: `lot-partial-release:${qc.id}`,
-        createdBy: input.actorId,
+      let balance = account.balance;
+      const entries = [];
+      if (settlement.releaseGrossAmount > BigInt(0)) {
+        entries.push({
+          escrowAccountId: account.id,
+          type: "RELEASE" as const,
+          amount: payout,
+          balanceBefore: balance,
+          balanceAfter: balance - payout,
+          referenceId: qc.id,
+          idempotencyKey: `lot-partial-release:${qc.id}`,
+          createdBy: input.actorId,
+        });
+        balance -= payout;
+        entries.push({
+          escrowAccountId: account.id,
+          type: "FEE" as const,
+          amount: commission,
+          balanceBefore: balance,
+          balanceAfter: balance - commission,
+          referenceId: qc.id,
+          idempotencyKey: `lot-partial-fee:${qc.id}`,
+          createdBy: input.actorId,
+        });
+        balance -= commission;
+      }
+      if (settlement.refundAmount > BigInt(0)) {
+        entries.push({
+          escrowAccountId: account.id,
+          type: "REFUND" as const,
+          amount: settlement.refundAmount,
+          balanceBefore: balance,
+          balanceAfter: balance - settlement.refundAmount,
+          referenceId: qc.id,
+          idempotencyKey: `lot-partial-refund:${qc.id}`,
+          createdBy: input.actorId,
+        });
+        balance -= settlement.refundAmount;
+      }
+      if (balance !== BigInt(0)) throw new Error("Ledger lot tidak seimbang");
+      await tx.escrowLedgerEntry.createMany({ data: entries });
+      await updateGroupStatus(tx, order.orderGroupId);
+      await tx.auditLog.create({
+        data: {
+          entity: "ORDER",
+          entityId: order.id,
+          action: "FAILED_LOT_PARTIALLY_ACCEPTED",
+          actorId: input.actorId,
+          details: {
+            acceptedQuantity: accepted,
+            rejectedQuantity: rejected,
+            releaseGrossAmount: settlement.releaseGrossAmount.toString(),
+            refundAmount: settlement.refundAmount.toString(),
+            commission: commission.toString(),
+          } as Prisma.InputJsonObject,
+        },
       });
-      balance -= payout;
-      entries.push({
-        escrowAccountId: account.id,
-        type: "FEE" as const,
-        amount: commission,
-        balanceBefore: balance,
-        balanceAfter: balance - commission,
-        referenceId: qc.id,
-        idempotencyKey: `lot-partial-fee:${qc.id}`,
-        createdBy: input.actorId,
-      });
-      balance -= commission;
-    }
-    if (settlement.refundAmount > BigInt(0)) {
-      entries.push({
-        escrowAccountId: account.id,
-        type: "REFUND" as const,
-        amount: settlement.refundAmount,
-        balanceBefore: balance,
-        balanceAfter: balance - settlement.refundAmount,
-        referenceId: qc.id,
-        idempotencyKey: `lot-partial-refund:${qc.id}`,
-        createdBy: input.actorId,
-      });
-      balance -= settlement.refundAmount;
-    }
-    if (balance !== BigInt(0)) throw new Error("Ledger lot tidak seimbang");
-    await tx.escrowLedgerEntry.createMany({ data: entries });
-    await updateGroupStatus(tx, order.orderGroupId);
-    await tx.auditLog.create({
-      data: {
-        entity: "ORDER",
-        entityId: order.id,
-        action: "FAILED_LOT_PARTIALLY_ACCEPTED",
-        actorId: input.actorId,
-        details: {
-          acceptedQuantity: accepted,
-          rejectedQuantity: rejected,
-          releaseGrossAmount: settlement.releaseGrossAmount.toString(),
-          refundAmount: settlement.refundAmount.toString(),
-          commission: commission.toString(),
-        } as Prisma.InputJsonObject,
-      },
-    });
-    return {
-      ...settlement,
-      commission,
-      payout,
-      supplierOrgId: order.umkmOrgId,
-    };
-  }, { maxWait: 10000, timeout: 25000 });
+      return {
+        ...settlement,
+        commission,
+        payout,
+        supplierOrgId: order.umkmOrgId,
+      };
+    },
+    { maxWait: 10000, timeout: 25000 }
+  );
 }
 
 export async function activateBackupLotInDb(input: {
@@ -292,122 +298,125 @@ export async function activateBackupLotInDb(input: {
   backupQuotationLotId: string;
   actorId: string;
 }) {
-  return db.$transaction(async (tx) => {
-    const order = await assertIndustryLotFailure(
-      tx,
-      input.orderId,
-      input.industryOrgId
-    );
-    const account = order.escrowAccount;
-    const lot = order.rfqLot;
-    if (!account || !lot)
-      throw new Error("Data escrow atau lot tidak ditemukan");
-    const backup = await tx.quotationLot.findFirst({
-      where: {
-        id: input.backupQuotationLotId,
-        rfqLotId: lot.id,
-        status: "BACKUP",
-      },
-      include: {
-        quotation: {
-          include: { umkmOrg: { select: { id: true, name: true } } },
+  return db.$transaction(
+    async (tx) => {
+      const order = await assertIndustryLotFailure(
+        tx,
+        input.orderId,
+        input.industryOrgId
+      );
+      const account = order.escrowAccount;
+      const lot = order.rfqLot;
+      if (!account || !lot)
+        throw new Error("Data escrow atau lot tidak ditemukan");
+      const backup = await tx.quotationLot.findFirst({
+        where: {
+          id: input.backupQuotationLotId,
+          rfqLotId: lot.id,
+          status: "BACKUP",
         },
-      },
-    });
-    if (!backup)
-      throw new Error("Penawaran cadangan untuk lot ini tidak ditemukan");
-    const lotDetails = await tx.rfqLot.findUnique({ where: { id: lot.id } });
-    if (!lotDetails) throw new Error("Data lot tidak ditemukan");
+        include: {
+          quotation: {
+            include: { umkmOrg: { select: { id: true, name: true } } },
+          },
+        },
+      });
+      if (!backup)
+        throw new Error("Penawaran cadangan untuk lot ini tidak ditemukan");
+      const lotDetails = await tx.rfqLot.findUnique({ where: { id: lot.id } });
+      if (!lotDetails) throw new Error("Data lot tidak ditemukan");
 
-    await refundBalance(
-      tx,
-      order.id,
-      account,
-      input.actorId,
-      "lot-backup-refund"
-    );
-    await tx.order.update({
-      where: { id: order.id },
-      data: {
-        status: "FAILED",
-        escrowStatus:
-          account.balance > BigInt(0)
-            ? order.escrowStatus === "PARTIALLY_RELEASED"
-              ? "PARTIALLY_REFUNDED"
-              : "REFUNDED"
-            : order.escrowStatus,
-      },
-    });
-    await tx.quotationLot.update({
-      where: { id: backup.id },
-      data: { status: "WON" },
-    });
-    await tx.quotationLot.updateMany({
-      where: {
-        quotationId: order.quotationId,
-        rfqLotId: lot.id,
-        status: "WON",
-      },
-      data: { status: "REJECTED" },
-    });
+      await refundBalance(
+        tx,
+        order.id,
+        account,
+        input.actorId,
+        "lot-backup-refund"
+      );
+      await tx.order.update({
+        where: { id: order.id },
+        data: {
+          status: "FAILED",
+          escrowStatus:
+            account.balance > BigInt(0)
+              ? order.escrowStatus === "PARTIALLY_RELEASED"
+                ? "PARTIALLY_REFUNDED"
+                : "REFUNDED"
+              : order.escrowStatus,
+        },
+      });
+      await tx.quotationLot.update({
+        where: { id: backup.id },
+        data: { status: "WON" },
+      });
+      await tx.quotationLot.updateMany({
+        where: {
+          quotationId: order.quotationId,
+          rfqLotId: lot.id,
+          status: "WON",
+        },
+        data: { status: "REJECTED" },
+      });
 
-    const totalAmount = backup.unitPrice * BigInt(lotDetails.qtyTotal);
-    const replacement = await tx.order.create({
-      data: {
-        orderNumber: `PO-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        rfqId: order.rfqId,
-        quotationId: backup.quotationId,
-        rfqLotId: lot.id,
-        orderGroupId: order.orderGroupId,
-        umkmOrgId: backup.quotation.umkmOrgId,
-        totalAmount,
-        snapshot: {
-          rfqNumber: order.rfq.rfqNumber,
-          lotName: lot.name,
-          unitPrice: backup.unitPrice.toString(),
-          backupForOrderId: order.id,
+      const totalAmount = backup.unitPrice * BigInt(lotDetails.qtyTotal);
+      const replacement = await tx.order.create({
+        data: {
+          orderNumber: `PO-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          rfqId: order.rfqId,
+          quotationId: backup.quotationId,
+          rfqLotId: lot.id,
+          orderGroupId: order.orderGroupId,
+          umkmOrgId: backup.quotation.umkmOrgId,
+          totalAmount,
+          snapshot: {
+            rfqNumber: order.rfq.rfqNumber,
+            lotName: lot.name,
+            unitPrice: backup.unitPrice.toString(),
+            backupForOrderId: order.id,
+          },
+          status: "AWAITING_FUNDING",
+          escrowStatus: "AWAITING_FUNDING",
+          targetDeliveryAt:
+            lotDetails.targetDeliveryDate ?? order.targetDeliveryAt,
+          milestones: {
+            create: [
+              "BAHAN_TIBA",
+              "START_CUTTING",
+              "START_SEWING",
+              "QC_INTERNAL",
+              "SIAP_KIRIM",
+            ].map((stage, index) => ({
+              stage,
+              sequence: index + 1,
+              status: "PENDING",
+              dueAt: lotDetails.targetDeliveryDate ?? order.targetDeliveryAt,
+            })),
+          },
+          escrowAccount: { create: { balance: BigInt(0) } },
         },
-        status: "AWAITING_FUNDING",
-        escrowStatus: "AWAITING_FUNDING",
-        targetDeliveryAt:
-          lotDetails.targetDeliveryDate ?? order.targetDeliveryAt,
-        milestones: {
-          create: [
-            "BAHAN_TIBA",
-            "START_CUTTING",
-            "START_SEWING",
-            "QC_INTERNAL",
-            "SIAP_KIRIM",
-          ].map((stage, index) => ({
-            stage,
-            sequence: index + 1,
-            status: "PENDING",
-            dueAt: lotDetails.targetDeliveryDate ?? order.targetDeliveryAt,
-          })),
+      });
+      await updateGroupStatus(tx, order.orderGroupId);
+      await tx.auditLog.create({
+        data: {
+          entity: "ORDER",
+          entityId: order.id,
+          action: "BACKUP_LOT_ACTIVATED",
+          actorId: input.actorId,
+          details: {
+            replacementOrderId: replacement.id,
+            backupQuotationLotId: backup.id,
+            refundAmount: account.balance.toString(),
+          },
         },
-        escrowAccount: { create: { balance: BigInt(0) } },
-      },
-    });
-    await updateGroupStatus(tx, order.orderGroupId);
-    await tx.auditLog.create({
-      data: {
-        entity: "ORDER",
-        entityId: order.id,
-        action: "BACKUP_LOT_ACTIVATED",
-        actorId: input.actorId,
-        details: {
-          replacementOrderId: replacement.id,
-          backupQuotationLotId: backup.id,
-          refundAmount: account.balance.toString(),
-        },
-      },
-    });
-    return {
-      failedOrderId: order.id,
-      failedSupplierOrgId: order.umkmOrgId,
-      replacementOrderId: replacement.id,
-    };
-  }, { maxWait: 10000, timeout: 25000 });
+      });
+      return {
+        failedOrderId: order.id,
+        failedSupplierOrgId: order.umkmOrgId,
+        replacementOrderId: replacement.id,
+      };
+    },
+    { maxWait: 10000, timeout: 25000 }
+  );
 }
 
 export async function listBackupQuotationLots(rfqLotId: string) {

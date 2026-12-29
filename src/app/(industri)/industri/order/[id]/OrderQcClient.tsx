@@ -105,10 +105,7 @@ const defectLabels: Record<QcDefectType, string> = {
 };
 
 const emptyCounts = (sizes: string[]) =>
-  Object.fromEntries(sizes.map((size) => [size, ""])) as Record<
-    string,
-    string
-  >;
+  Object.fromEntries(sizes.map((size) => [size, ""])) as Record<string, string>;
 
 const sanitizeIntString = (raw: string) => {
   const digitsOnly = raw.replace(/\D+/g, "");
@@ -180,10 +177,10 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
   );
   const isMaterialReported = Boolean(
     materialMilestone &&
-      (materialMilestone.status === "QC" ||
-        materialMilestone.status === "IN_PRODUCTION" ||
-        materialMilestone.status === "RELEASED" ||
-        materialMilestone.completedAt)
+    (materialMilestone.status === "QC" ||
+      materialMilestone.status === "IN_PRODUCTION" ||
+      materialMilestone.status === "RELEASED" ||
+      materialMilestone.completedAt)
   );
   const stage1Commission = Math.floor(
     (stage1Gross * order.commissionPercent) / 100
@@ -765,7 +762,9 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
                 !isShippedOrder &&
                 !isReworkShipped;
               const isActive =
-                milestone.status === "IN_PRODUCTION" && !isGreen && !isYellowReady;
+                milestone.status === "IN_PRODUCTION" &&
+                !isGreen &&
+                !isYellowReady;
 
               const badgeLabel =
                 milestone.status === "RELEASED"
@@ -884,9 +883,13 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
           <h2 className="text-sm font-semibold text-[#0E1422]">
             Penerimaan dan QC
           </h2>
-          {["AWAITING_FUNDING", "CONFIRMED", "MATERIAL_READY", "IN_PRODUCTION", "READY_TO_SHIP"].includes(
-            order.status
-          ) && (
+          {[
+            "AWAITING_FUNDING",
+            "CONFIRMED",
+            "MATERIAL_READY",
+            "IN_PRODUCTION",
+            "READY_TO_SHIP",
+          ].includes(order.status) && (
             <div className="mt-3 rounded-[4px] border border-[#E5E7EB] bg-[#FAFBFC] p-3.5 text-xs text-[#5B6475] space-y-1">
               <p className="font-medium text-[#0E1422]">
                 Formulir QC belum aktif pada tahap ini.
@@ -895,8 +898,8 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
                 Tunggu hingga mitra UMKM menandai pesanan{" "}
                 <strong>Sudah Dikirim (SHIPPED)</strong> di halaman{" "}
                 <em>Order &amp; Dana Escrow</em> UMKM, lalu klik{" "}
-                <strong>Konfirmasi barang diterima</strong> untuk memulai QC &amp;
-                rilis dana tahap 2 ({stage2Percent}%).
+                <strong>Konfirmasi barang diterima</strong> untuk memulai QC
+                &amp; rilis dana tahap 2 ({stage2Percent}%).
               </p>
             </div>
           )}
@@ -921,38 +924,40 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
               )}
             </div>
           )}
-          {order.status === "QC_FAILED" && order.escrowStatus === "DISPUTED" && (
-            <div className="mt-3 space-y-2 border-l-2 border-[#B91C1C] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]">
-              <p className="font-semibold">
-                Order sedang dalam sengketa aktif (DISPUTED).
-              </p>
-              <p>
-                Permintaan rework langsung dibekukan sampai Admin memutuskan
-                mediasi sengketa (mis. keputusan <em>REWORK_FIRST</em>).
-              </p>
-            </div>
-          )}
-          {order.status === "QC_FAILED" && order.escrowStatus !== "DISPUTED" && (
-            <div className="mt-3 space-y-2 border-l-2 border-[#B91C1C] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]">
-              <p>Hasil gagal tersimpan. Dana tahap 2 tetap ditahan.</p>
-              <label className="block">
-                Tenggat rework yang disepakati
-                <input
-                  type="datetime-local"
-                  value={reworkDueAt}
-                  onChange={(event) => setReworkDueAt(event.target.value)}
-                  className="mt-1 block border border-[#D1D5DB] px-2 py-1 text-[#0E1422]"
-                />
-              </label>
-              <Button
-                size="sm"
-                disabled={busy || !reworkDueAt}
-                onClick={requestRework}
-              >
-                Minta perbaikan
-              </Button>
-            </div>
-          )}
+          {order.status === "QC_FAILED" &&
+            order.escrowStatus === "DISPUTED" && (
+              <div className="mt-3 space-y-2 border-l-2 border-[#B91C1C] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]">
+                <p className="font-semibold">
+                  Order sedang dalam sengketa aktif (DISPUTED).
+                </p>
+                <p>
+                  Permintaan rework langsung dibekukan sampai Admin memutuskan
+                  mediasi sengketa (mis. keputusan <em>REWORK_FIRST</em>).
+                </p>
+              </div>
+            )}
+          {order.status === "QC_FAILED" &&
+            order.escrowStatus !== "DISPUTED" && (
+              <div className="mt-3 space-y-2 border-l-2 border-[#B91C1C] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]">
+                <p>Hasil gagal tersimpan. Dana tahap 2 tetap ditahan.</p>
+                <label className="block">
+                  Tenggat rework yang disepakati
+                  <input
+                    type="datetime-local"
+                    value={reworkDueAt}
+                    onChange={(event) => setReworkDueAt(event.target.value)}
+                    className="mt-1 block border border-[#D1D5DB] px-2 py-1 text-[#0E1422]"
+                  />
+                </label>
+                <Button
+                  size="sm"
+                  disabled={busy || !reworkDueAt}
+                  onClick={requestRework}
+                >
+                  Minta perbaikan
+                </Button>
+              </div>
+            )}
           {(order.status === "RECEIVED" || order.status === "REWORK") && (
             <form action={submitQc} className="mt-4 space-y-4">
               <div className="overflow-x-auto">
@@ -983,7 +988,9 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
                             {size}
                           </th>
                           <td className="px-2 py-2 font-mono text-[#5B6475]">
-                            {orderedQty !== undefined ? `${orderedQty} pcs` : "-"}
+                            {orderedQty !== undefined
+                              ? `${orderedQty} pcs`
+                              : "-"}
                           </td>
                           <td className="px-2 py-2">
                             <input
@@ -1023,7 +1030,8 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
               </div>
               <fieldset className="space-y-2">
                 <legend className="text-xs font-medium text-[#374151]">
-                  Rincian cacat (otomatis menghitung kolom Diterima &amp; Reject)
+                  Rincian cacat (otomatis menghitung kolom Diterima &amp;
+                  Reject)
                 </legend>
                 {(() => {
                   const syncDefectsToCounts = (
@@ -1278,8 +1286,12 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
                       </thead>
                       <tbody className="divide-y divide-[#F1F3F5]">
                         {recordSizes.map((size) => {
-                          const acc = Number(record.acceptedBySize?.[size] ?? 0);
-                          const rej = Number(record.rejectedBySize?.[size] ?? 0);
+                          const acc = Number(
+                            record.acceptedBySize?.[size] ?? 0
+                          );
+                          const rej = Number(
+                            record.rejectedBySize?.[size] ?? 0
+                          );
                           return (
                             <tr key={size}>
                               <td className="py-1.5 px-3 font-mono font-semibold text-[#0E1422]">
@@ -1500,9 +1512,11 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
                     <strong className="font-mono text-[#0E1422]">
                       Rp{formatMoney(cancellationPreview?.refundAmount ?? 0)}
                     </strong>{" "}
-                    dan biaya administrasi {order.cancellationFeePercent}% sebesar{" "}
+                    dan biaya administrasi {order.cancellationFeePercent}%
+                    sebesar{" "}
                     <strong className="font-mono text-[#0E1422]">
-                      Rp{formatMoney(cancellationPreview?.administrationFee ?? 0)}
+                      Rp
+                      {formatMoney(cancellationPreview?.administrationFee ?? 0)}
                     </strong>
                     .
                   </p>
@@ -1579,7 +1593,10 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
                 {order.orderNumber} · {returnMilestoneTarget.stage}
               </p>
             </div>
-            <form onSubmit={handleSubmitReturnMilestone} className="space-y-3 text-xs">
+            <form
+              onSubmit={handleSubmitReturnMilestone}
+              className="space-y-3 text-xs"
+            >
               <div>
                 <label className="block font-semibold text-[#0E1422] mb-1.5">
                   Status Retur *

@@ -110,8 +110,7 @@ export function getReleaseTermPercents(releaseTerms: unknown): {
       ? (releaseTerms as Record<string, unknown>).stage1Percent
       : undefined;
   const n = Number(raw);
-  const stage1Percent =
-    Number.isInteger(n) && n >= 10 && n <= 70 ? n : 30;
+  const stage1Percent = Number.isInteger(n) && n >= 10 && n <= 70 ? n : 30;
   return {
     stage1Percent,
     stage2Percent: 100 - stage1Percent,

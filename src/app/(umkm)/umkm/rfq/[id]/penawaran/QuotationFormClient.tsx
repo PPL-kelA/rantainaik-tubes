@@ -219,8 +219,7 @@ export function QuotationFormClient({
         unitPrice: prev ? String(prev.unitPrice) : "",
         offeredMaterial: prev?.offeredMaterial ?? item.fabricType,
         materialStatus: prev?.materialStatus ?? "SESUAI",
-        offeredDecoration:
-          prev?.offeredDecoration ?? item.decorationType ?? "",
+        offeredDecoration: prev?.offeredDecoration ?? item.decorationType ?? "",
       };
     })
   );
@@ -241,10 +240,9 @@ export function QuotationFormClient({
           ? String(prev.allocatedCapacity)
           : String(lot.qtyTotal),
         materialSourceType: parsedSource.type,
-        materialSourceDetail:
-          prev?.materialSource
-            ? parsedSource.detail
-            : (rfq.defaultMaterialRef ?? ""),
+        materialSourceDetail: prev?.materialSource
+          ? parsedSource.detail
+          : (rfq.defaultMaterialRef ?? ""),
         willingEqualPrice: prev?.willingEqualPrice ?? false,
         willingExtraLot: prev?.willingExtraLot ?? false,
       };
@@ -268,12 +266,13 @@ export function QuotationFormClient({
   });
 
   // State Biaya Tambahan Dinamis
-  const [extraCosts, setExtraCosts] = useState<ExtraCostRow[]>(() =>
-    existing?.extraCosts.map((c) => ({
-      name: c.name,
-      amount: String(c.amount),
-      unit: c.unit,
-    })) ?? []
+  const [extraCosts, setExtraCosts] = useState<ExtraCostRow[]>(
+    () =>
+      existing?.extraCosts.map((c) => ({
+        name: c.name,
+        amount: String(c.amount),
+        unit: c.unit,
+      })) ?? []
   );
 
   // State Jadwal, Kapasitas & Komersial
@@ -376,7 +375,8 @@ export function QuotationFormClient({
       rfq.allocationMode === "LOT"
         ? selectedLotRows.map((row) => ({
             unitPrice: Math.max(0, Math.round(Number(row.unitPrice) || 0)),
-            quantity: rfq.lots.find((l) => l.id === row.rfqLotId)?.qtyTotal ?? 0,
+            quantity:
+              rfq.lots.find((l) => l.id === row.rfqLotId)?.qtyTotal ?? 0,
           }))
         : itemRows.map((row) => ({
             unitPrice: Math.max(0, Math.round(Number(row.unitPrice) || 0)),
@@ -418,7 +418,8 @@ export function QuotationFormClient({
   const effectiveAllocatedCapacity =
     rfq.allocationMode === "LOT"
       ? selectedLotRows.reduce(
-          (sum, row) => sum + Math.max(0, Math.round(Number(row.allocatedCapacity) || 0)),
+          (sum, row) =>
+            sum + Math.max(0, Math.round(Number(row.allocatedCapacity) || 0)),
           0
         )
       : Math.max(0, Math.round(Number(allocatedCapacity) || 0));
@@ -602,7 +603,11 @@ export function QuotationFormClient({
             </div>
             <PageHeader
               className="border-b-0 pb-0"
-              category={isRevision ? "Revisi Penawaran Mitra" : "Formulir Penawaran Terstruktur"}
+              category={
+                isRevision
+                  ? "Revisi Penawaran Mitra"
+                  : "Formulir Penawaran Terstruktur"
+              }
               title={rfq.title}
               description={`${rfq.industryOrgName} (${rfq.industryOrgCity}) · Target kirim: ${new Date(
                 rfq.targetDeliveryDate
@@ -751,8 +756,7 @@ export function QuotationFormClient({
                             value={row.materialStatus}
                             onChange={(e) => {
                               const nextStatus = e.target.value as
-                                | "SESUAI"
-                                | "ALTERNATIF";
+                                "SESUAI" | "ALTERNATIF";
                               setItemRows((prev) =>
                                 prev.map((r, i) =>
                                   i === idx
@@ -835,10 +839,12 @@ export function QuotationFormClient({
 
                         {row.materialStatus === "ALTERNATIF" && (
                           <div className="sm:col-span-2 rounded-[4px] border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2 text-[11px] text-[#92400E]">
-                            Anda mengajukan <strong>alternatif / negosiasi bahan</strong>.
-                            Jika perubahan bahan atau kapasitas disepakati, pembeli
-                            Industri dapat menerbitkan <strong>RFQ Undangan baru</strong>{" "}
-                            khusus untuk penawaran Anda.
+                            Anda mengajukan{" "}
+                            <strong>alternatif / negosiasi bahan</strong>. Jika
+                            perubahan bahan atau kapasitas disepakati, pembeli
+                            Industri dapat menerbitkan{" "}
+                            <strong>RFQ Undangan baru</strong> khusus untuk
+                            penawaran Anda.
                           </div>
                         )}
                       </div>
@@ -877,7 +883,9 @@ export function QuotationFormClient({
                     0,
                     Math.round(Number(row.unitPrice) || 0)
                   );
-                  const lotSubtotal = row.selected ? priceNum * lot.qtyTotal : 0;
+                  const lotSubtotal = row.selected
+                    ? priceNum * lot.qtyTotal
+                    : 0;
 
                   return (
                     <div
@@ -1010,7 +1018,8 @@ export function QuotationFormClient({
                             />
                             {rfq.items.length > 1 && (
                               <p className="mt-1 text-[10px] text-[#5B6475]">
-                                Otomatis dijumlahkan dari rincian kapasitas per item di bawah.
+                                Otomatis dijumlahkan dari rincian kapasitas per
+                                item di bawah.
                               </p>
                             )}
                           </div>
@@ -1045,7 +1054,8 @@ export function QuotationFormClient({
                                         onChange={(e) => {
                                           const nextVal = e.target.value;
                                           const nextForLot = {
-                                            ...(lotItemCapacities[lot.id] ?? {}),
+                                            ...(lotItemCapacities[lot.id] ??
+                                              {}),
                                             [it.id]: nextVal,
                                           };
                                           setLotItemCapacities((prev) => ({
@@ -1558,7 +1568,9 @@ export function QuotationFormClient({
 
             <div className="space-y-2.5 text-xs divide-y divide-[#E5E7EB]">
               <div className="flex items-center justify-between gap-3 pt-1">
-                <span className="text-[#5B6475] whitespace-nowrap">Total Kuantitas</span>
+                <span className="text-[#5B6475] whitespace-nowrap">
+                  Total Kuantitas
+                </span>
                 <span className="font-mono font-semibold text-[#0E1422] whitespace-nowrap tabular-nums">
                   {totalQty} pcs
                 </span>
@@ -1572,13 +1584,17 @@ export function QuotationFormClient({
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3 pt-2.5">
-                <span className="text-[#5B6475] whitespace-nowrap">Biaya Tambahan</span>
+                <span className="text-[#5B6475] whitespace-nowrap">
+                  Biaya Tambahan
+                </span>
                 <span className="font-mono font-semibold text-[#0E1422] whitespace-nowrap tabular-nums">
                   {formatRupiah(extraCostsSubtotal)}
                 </span>
               </div>
               <div className="flex items-center justify-between gap-3 pt-2.5">
-                <span className="text-[#5B6475] whitespace-nowrap">Kesesuaian</span>
+                <span className="text-[#5B6475] whitespace-nowrap">
+                  Kesesuaian
+                </span>
                 <span className="font-mono font-semibold text-[#0E1422] whitespace-nowrap tabular-nums">
                   {complianceSummary.sesuaiCount}/{complianceSummary.totalCount}{" "}
                   ({complianceSummary.percent}%)

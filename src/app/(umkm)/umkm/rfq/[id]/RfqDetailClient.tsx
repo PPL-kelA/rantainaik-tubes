@@ -200,7 +200,11 @@ function renderAddendumChanges(changes: unknown) {
             <strong className="font-semibold">
               {ADDENDUM_FIELD_LABELS[key] ?? key}:
             </strong>{" "}
-            <span>{typeof value === "object" ? JSON.stringify(value) : String(value)}</span>
+            <span>
+              {typeof value === "object"
+                ? JSON.stringify(value)
+                : String(value)}
+            </span>
           </li>
         ))}
       </ul>
