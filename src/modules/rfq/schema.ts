@@ -40,6 +40,7 @@ export const rfqRequirementSchema = z.object({
 });
 
 export const rfqLotSizeSchema = z.object({
+  itemIndex: z.number().int().min(0).optional(),
   size: z.string().min(1, "Ukuran wajib diisi"),
   quantity: z.number().int().min(0, "Kuantitas tidak boleh negatif"),
 });
@@ -73,7 +74,15 @@ export const createOrUpdateRfqSchema = z
       .min(1, "Target tanggal pengiriman wajib diisi"),
     deliveryLocation: z.string().min(3, "Lokasi pengiriman wajib diisi"),
     staggeredDelivery: z.boolean().default(false),
-    releaseTerms: z.any().optional(),
+    releaseTerms: z
+      .object({
+        stage1Percent: z.number().int().min(10).max(70),
+        stage2Percent: z.number().int().min(30).max(90),
+      })
+      .refine((v) => v.stage1Percent + v.stage2Percent === 100, {
+        message: "Total persentase termin rilis harus 100%",
+      })
+      .optional(),
     latePenaltyClause: z.string().optional().nullable(),
     indicativeBudget: z.number().int().nonnegative().optional().nullable(),
     hideBudget: z.boolean().default(false),

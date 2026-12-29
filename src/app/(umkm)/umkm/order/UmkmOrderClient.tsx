@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, PageHeader, StatusBadge } from "@/components/ui";
 import {
   markOrderShippedAction,
+  resetUmkmMilestoneAction,
   savePayoutAccountAction,
   updateUmkmMilestoneAction,
 } from "@/modules/escrow/actions";
@@ -66,7 +67,11 @@ export function UmkmOrderClient({
     id: string;
     stage: string;
     orderNumber: string;
+    status: string;
   } | null>(null);
+  const [milestoneStatusChoice, setMilestoneStatusChoice] = useState<
+    "IN_PRODUCTION" | "QC"
+  >("IN_PRODUCTION");
   const [evidenceUrl, setEvidenceUrl] = useState("");
   const [evidenceNote, setEvidenceNote] = useState("");
   const [busyMilestone, setBusyMilestone] = useState(false);
@@ -95,8 +100,9 @@ export function UmkmOrderClient({
     setShippingNote("");
     setNotice({
       kind: "success",
-      text: `Order ${shipTarget.orderNumber} berhasil ditandai dikirim (SHIPPED). Menunggu konfirmasi penerimaan & QC pembeli.`,
+      text: `Order ${shipTarget.orderNumber} berhasil ditandai dikirim. Menunggu konfirmasi penerimaan & QC pembeli.`,
     });
+    window.dispatchEvent(new Event("rn-notif-refresh"));
     router.refresh();
   }
 
@@ -119,6 +125,7 @@ export function UmkmOrderClient({
       kind: "success",
       text: "Rekening pencairan UMKM berhasil disimpan.",
     });
+    window.dispatchEvent(new Event("rn-notif-refresh"));
     router.refresh();
   }
 
@@ -129,6 +136,7 @@ export function UmkmOrderClient({
     setNotice(null);
     const res = await updateUmkmMilestoneAction({
       milestoneId: activeMilestone.id,
+      milestoneStatus: milestoneStatusChoice,
       evidenceUrl: evidenceUrl.trim() || undefined,
       evidenceNote: evidenceNote.trim() || undefined,
     });
@@ -137,13 +145,37 @@ export function UmkmOrderClient({
       setNotice({ kind: "error", text: res.error });
       return;
     }
+    const stageName = activeMilestone.stage;
     setActiveMilestone(null);
     setEvidenceUrl("");
     setEvidenceNote("");
     setNotice({
       kind: "success",
-      text: `Progres milestone ${activeMilestone.stage} berhasil dilaporkan ke pembeli.`,
+      text: `Progres milestone ${stageName} berhasil dilaporkan ke pembeli.`,
     });
+    window.dispatchEvent(new Event("rn-notif-refresh"));
+    router.refresh();
+  }
+
+  async function handleResetMilestone() {
+    if (!activeMilestone) return;
+    setBusyMilestone(true);
+    setNotice(null);
+    const res = await resetUmkmMilestoneAction(activeMilestone.id);
+    setBusyMilestone(false);
+    if (!res.success) {
+      setNotice({ kind: "error", text: res.error });
+      return;
+    }
+    const stageName = activeMilestone.stage;
+    setActiveMilestone(null);
+    setEvidenceUrl("");
+    setEvidenceNote("");
+    setNotice({
+      kind: "success",
+      text: `Progres milestone ${stageName} berhasil dibatalkan dan dikembalikan ke PENDING.`,
+    });
+    window.dispatchEvent(new Event("rn-notif-refresh"));
     router.refresh();
   }
 
@@ -184,8 +216,8 @@ export function UmkmOrderClient({
             Rekening Pencairan Dana (UMKM)
           </h2>
           <p className="text-xs text-[#5B6475]">
-            Pencairan escrow tahap 1 (30%) dan tahap 2 (70%) setelah dipotong
-            komisi platform dicatat ke rekening ini.
+            Pencairan escrow tahap 1 dan tahap 2 sesuai termin RFQ setelah
+            dipotong komisi platform dicatat ke rekening ini.
           </p>
         </div>
         <form
@@ -221,8 +253,9 @@ export function UmkmOrderClient({
           />
           <div className="sm:col-span-3 flex gap-2">
             {isEditingBank ? (
-              <>
+              <Fragment key="bank-edit-actions">
                 <Button
+                  key="btn-save-bank"
                   type="submit"
                   size="sm"
                   disabled={savingBank}
@@ -232,6 +265,7 @@ export function UmkmOrderClient({
                 </Button>
                 {payoutAccount && (
                   <Button
+                    key="btn-cancel-bank"
                     type="button"
                     variant="secondary"
                     size="sm"
@@ -247,13 +281,19 @@ export function UmkmOrderClient({
                     Batal
                   </Button>
                 )}
-              </>
+              </Fragment>
             ) : (
               <Button
+                key="btn-edit-bank"
                 type="button"
                 variant="secondary"
                 size="sm"
-                onClick={() => setIsEditingBank(true)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setNotice(null);
+                  setIsEditingBank(true);
+                }}
                 className="w-full h-9 rounded-[4px] text-xs font-semibold"
               >
                 Edit Rekening
@@ -290,9 +330,12 @@ export function UmkmOrderClient({
                 <StatusBadge status={order.escrowStatus}>
                   Escrow: {order.escrowStatus}
                 </StatusBadge>
-                {["MATERIAL_READY", "IN_PRODUCTION", "READY_TO_SHIP"].includes(
-                  order.status
-                ) && (
+                {[
+                  "MATERIAL_READY",
+                  "IN_PRODUCTION",
+                  "READY_TO_SHIP",
+                  "REWORK",
+                ].includes(order.status) && (
                   <Button
                     size="sm"
                     onClick={() => {
@@ -304,7 +347,9 @@ export function UmkmOrderClient({
                     }}
                     className="rounded-[4px] bg-[#2862E0] text-xs font-semibold text-white"
                   >
-                    Tandai Sudah Dikirim
+                    {order.status === "REWORK"
+                      ? "Tandai Perbaikan / Rework Sudah Dikirim"
+                      : "Tandai Sudah Dikirim"}
                   </Button>
                 )}
               </div>
@@ -342,53 +387,170 @@ export function UmkmOrderClient({
             </div>
 
             <div className="divide-y divide-[#E5E7EB] border border-[#E5E7EB] rounded-[4px]">
-              {order.milestones.map((milestone) => (
-                <div
-                  key={milestone.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
-                >
-                  <div className="space-y-1">
-                    <p className="font-semibold text-[#0E1422]">
-                      {milestone.stage}
-                    </p>
-                    {milestone.evidenceNote && (
-                      <p className="text-[#5B6475]">{milestone.evidenceNote}</p>
-                    )}
-                    {milestone.evidenceUrl && (
-                      <a
-                        href={milestone.evidenceUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-[#2862E0] underline inline-block"
+              {(() => {
+                const matMs = order.milestones.find(
+                  (m) => m.stage === "BAHAN_TIBA"
+                );
+                const isStage1Released =
+                  order.escrowStatus === "PARTIALLY_RELEASED" ||
+                  order.escrowStatus === "RELEASED" ||
+                  matMs?.status === "RELEASED";
+                return order.milestones.map((milestone, mIdx) => {
+                  const isLockedByStage1 =
+                    !isStage1Released &&
+                    [
+                      "START_CUTTING",
+                      "START_SEWING",
+                      "QC_INTERNAL",
+                      "SIAP_KIRIM",
+                    ].includes(milestone.stage);
+                  const isShippingStage =
+                  milestone.stage === "SIAP_KIRIM" ||
+                  milestone.stage === "KIRIM_PERBAIKAN";
+                const isShippedOrder =
+                  milestone.stage === "SIAP_KIRIM" &&
+                  [
+                    "SHIPPED",
+                    "RECEIVED",
+                    "QC_FAILED",
+                    "QC_PASSED",
+                    "QC_PASSED_WITH_NOTES",
+                    "REWORK",
+                    "COMPLETED",
+                  ].includes(order.status) &&
+                  Boolean(milestone.evidenceNote || milestone.completedAt);
+                const isReworkShipped =
+                  milestone.stage === "KIRIM_PERBAIKAN" &&
+                  milestone.status === "QC" &&
+                  Boolean(milestone.evidenceNote?.includes("Sudah terkirim"));
+
+                const isGreen =
+                  milestone.status === "RELEASED" ||
+                  isShippedOrder ||
+                  isReworkShipped ||
+                  (milestone.status === "QC" && !isShippingStage);
+                const isYellowReady =
+                  milestone.status === "QC" &&
+                  isShippingStage &&
+                  !isShippedOrder &&
+                  !isReworkShipped;
+                const isBlueActive =
+                  milestone.status === "IN_PRODUCTION" &&
+                  !isGreen &&
+                  !isYellowReady;
+
+                const badgeLabel =
+                  milestone.status === "RELEASED"
+                    ? "RELEASED"
+                    : isShippedOrder || isReworkShipped
+                      ? "COMPLETE"
+                      : isYellowReady
+                        ? "READY"
+                        : milestone.status === "QC"
+                          ? "COMPLETE"
+                          : milestone.status;
+
+                return (
+                  <div
+                    key={milestone.id}
+                    className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs ${
+                      isGreen
+                        ? "bg-[#F0FDF4]"
+                        : isYellowReady
+                          ? "bg-[#FFFBEB]"
+                          : isBlueActive
+                            ? "bg-[#EFF4FE]/60"
+                            : "bg-white"
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <p
+                        className={`font-semibold ${
+                          isGreen
+                            ? "text-[#15803D]"
+                            : isYellowReady
+                              ? "text-[#92400E]"
+                              : isBlueActive
+                                ? "text-[#1E40AF]"
+                                : "text-[#0E1422]"
+                        }`}
                       >
-                        Lihat bukti milestone →
-                      </a>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <StatusBadge status={milestone.status} />
-                    {order.escrowStatus !== "AWAITING_FUNDING" &&
-                      milestone.status !== "RELEASED" && (
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          onClick={() => {
-                            setActiveMilestone({
-                              id: milestone.id,
-                              stage: milestone.stage,
-                              orderNumber: order.orderNumber,
-                            });
-                            setEvidenceUrl(milestone.evidenceUrl ?? "");
-                            setEvidenceNote(milestone.evidenceNote ?? "");
-                          }}
-                          className="rounded-[4px] text-xs"
-                        >
-                          Laporkan Progres
-                        </Button>
+                        {mIdx + 1}. {milestone.stage}
+                      </p>
+                      {milestone.evidenceNote && (
+                        <p className="text-[#374151] font-medium">
+                          {milestone.evidenceNote}
+                        </p>
                       )}
+                      {milestone.evidenceUrl && (
+                        <a
+                          href={milestone.evidenceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[#2862E0] underline inline-block"
+                        >
+                          Lihat bukti milestone →
+                        </a>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-[2px] px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                          isGreen
+                            ? "bg-[#DCFCE7] text-[#15803D]"
+                            : isYellowReady
+                              ? "bg-[#FEF3C7] text-[#92400E]"
+                              : isBlueActive
+                                ? "bg-[#DBEAFE] text-[#1D4ED8]"
+                                : "bg-[#F1F3F5] text-[#5B6475]"
+                        }`}
+                      >
+                        {badgeLabel}
+                      </span>
+                      {order.escrowStatus !== "AWAITING_FUNDING" &&
+                        milestone.status !== "RELEASED" &&
+                        (milestone.stage === "RETUR_DARI_INDUSTRI" ||
+                        milestone.stage === "RETUR_PERBAIKAN" ? (
+                          <span className="text-[11px] text-[#5B6475] italic">
+                            Diperbarui oleh Industri
+                          </span>
+                        ) : isLockedByStage1 ? (
+                          <span className="text-[11px] text-[#92400E] bg-[#FFFBEB] border border-[#FEF3C7] rounded-[2px] px-2 py-0.5">
+                            Menunggu rilis dana tahap 1
+                          </span>
+                        ) : (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            onClick={() => {
+                              setActiveMilestone({
+                                id: milestone.id,
+                                stage: milestone.stage,
+                                orderNumber: order.orderNumber,
+                                status: milestone.status,
+                              });
+                              setMilestoneStatusChoice(
+                                milestone.stage === "BAHAN_TIBA"
+                                  ? milestone.status === "IN_PRODUCTION"
+                                    ? "IN_PRODUCTION"
+                                    : "QC"
+                                  : milestone.status === "QC"
+                                    ? "QC"
+                                    : "IN_PRODUCTION"
+                              );
+                              setEvidenceUrl(milestone.evidenceUrl ?? "");
+                              setEvidenceNote(milestone.evidenceNote ?? "");
+                            }}
+                            className="rounded-[4px] text-xs"
+                          >
+                            Laporkan Progres
+                          </Button>
+                        ))}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+                });
+              })()}
             </div>
 
             {(order.status === "COMPLETED" || (order.reviews?.length ?? 0) > 0) && (
@@ -475,6 +637,50 @@ export function UmkmOrderClient({
             </div>
             <form onSubmit={handleSubmitMilestone} className="space-y-3 text-xs">
               <div>
+                <label className="block font-semibold text-[#0E1422] mb-1.5">
+                  Status Progres *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setMilestoneStatusChoice("IN_PRODUCTION")}
+                      className={`rounded-[4px] border px-3 py-2 text-xs font-semibold transition-colors ${
+                        milestoneStatusChoice === "IN_PRODUCTION"
+                          ? "border-[#2862E0] bg-[#EFF4FE] text-[#1D4ED8]"
+                          : "border-[#E5E7EB] bg-white text-[#5B6475]"
+                      }`}
+                    >
+                      IN_PRODUCTION
+                      <span className="block font-normal text-[10px] mt-0.5">
+                        Masih dikerjakan
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMilestoneStatusChoice("QC")}
+                      className={`rounded-[4px] border px-3 py-2 text-xs font-semibold transition-colors ${
+                        milestoneStatusChoice === "QC"
+                          ? activeMilestone.stage === "SIAP_KIRIM" ||
+                            activeMilestone.stage === "KIRIM_PERBAIKAN"
+                            ? "border-[#D97706] bg-[#FFFBEB] text-[#92400E]"
+                            : "border-[#15803D] bg-[#F0FDF4] text-[#15803D]"
+                          : "border-[#E5E7EB] bg-white text-[#5B6475]"
+                      }`}
+                    >
+                      {activeMilestone.stage === "SIAP_KIRIM" ||
+                      activeMilestone.stage === "KIRIM_PERBAIKAN"
+                        ? "READY"
+                        : "COMPLETE"}
+                      <span className="block font-normal text-[10px] mt-0.5">
+                        {activeMilestone.stage === "SIAP_KIRIM" ||
+                        activeMilestone.stage === "KIRIM_PERBAIKAN"
+                          ? "Siap dikirim"
+                          : "Tahap selesai"}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              <div>
                 <label className="block font-semibold text-[#0E1422] mb-1">
                   URL Foto Bukti / Nota (Opsional)
                 </label>
@@ -498,24 +704,42 @@ export function UmkmOrderClient({
                   className="w-full rounded-[4px] border border-[#8B93A1] p-2.5"
                 />
               </div>
-              <div className="flex justify-end gap-2 border-t border-[#E5E7EB] pt-3">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setActiveMilestone(null)}
-                  className="rounded-[4px] text-xs"
-                >
-                  Batal
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={busyMilestone}
-                  className="rounded-[4px] bg-[#2862E0] text-xs font-semibold text-white"
-                >
-                  {busyMilestone ? "Menyimpan..." : "Simpan Progres"}
-                </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-3">
+                <div>
+                  {activeMilestone.status !== "PENDING" &&
+                    activeMilestone.status !== "RELEASED" && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={busyMilestone}
+                        onClick={handleResetMilestone}
+                        className="rounded-[4px] text-xs font-semibold text-[#B91C1C] border-[#DC2626]/30 hover:bg-[#FEF2F2]"
+                      >
+                        Batalkan Progres
+                      </Button>
+                    )}
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={busyMilestone}
+                    onClick={() => setActiveMilestone(null)}
+                    className="rounded-[4px] text-xs"
+                  >
+                    Tutup
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={busyMilestone}
+                    className="rounded-[4px] bg-[#2862E0] text-xs font-semibold text-white"
+                  >
+                    {busyMilestone ? "Menyimpan..." : "Simpan Progres"}
+                  </Button>
+                </div>
               </div>
             </form>
           </div>

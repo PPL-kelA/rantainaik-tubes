@@ -72,7 +72,10 @@ export function AdminVerificationQueue({
   const [activeDoc, setActiveDoc] = useState<DocumentItem | null>(null);
   const [rejectionReason, setRejectionReason] = useState<string>("");
   const [rejectingDocId, setRejectingDocId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [busyDocs, setBusyDocs] = useState<
+    Record<string, "APPROVE" | "REJECT">
+  >({});
+  const [busyOrgId, setBusyOrgId] = useState<string | null>(null);
   const [message, setMessage] = useState<{
     type: "success" | "error";
     text: string;
@@ -92,7 +95,7 @@ export function AdminVerificationQueue({
   ).length;
 
   const handleApproveDoc = async (docId: string) => {
-    setLoading(true);
+    setBusyDocs((prev) => ({ ...prev, [docId]: "APPROVE" }));
     setMessage(null);
 
     try {
@@ -108,7 +111,9 @@ export function AdminVerificationQueue({
             if (!hasDoc) return org;
 
             const updatedDocs = org.documents.map((d) =>
-              d.id === docId ? { ...d, status: "VERIFIED" as const } : d
+              d.id === docId
+                ? { ...d, status: "VERIFIED" as const, rejectionReason: null }
+                : d
             );
 
             const allVerified =
@@ -125,18 +130,30 @@ export function AdminVerificationQueue({
           })
         );
 
-        if (selectedOrg) {
-          setSelectedOrg((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  documents: prev.documents.map((d) =>
-                    d.id === docId ? { ...d, status: "VERIFIED" as const } : d
-                  ),
-                }
-              : null
+        setSelectedOrg((prev) => {
+          if (!prev) return null;
+          const updatedDocs = prev.documents.map((d) =>
+            d.id === docId
+              ? { ...d, status: "VERIFIED" as const, rejectionReason: null }
+              : d
           );
-        }
+          const allVerified =
+            updatedDocs.length > 0 &&
+            updatedDocs.every((d) => d.status === "VERIFIED");
+          return {
+            ...prev,
+            verificationStatus: allVerified
+              ? "VERIFIED"
+              : prev.verificationStatus,
+            documents: updatedDocs,
+          };
+        });
+
+        setActiveDoc((prev) =>
+          prev && prev.id === docId
+            ? { ...prev, status: "VERIFIED", rejectionReason: null }
+            : prev
+        );
 
         setMessage({
           type: "success",
@@ -151,7 +168,11 @@ export function AdminVerificationQueue({
     } catch {
       setMessage({ type: "error", text: "Terjadi kesalahan sistem." });
     } finally {
-      setLoading(false);
+      setBusyDocs((prev) => {
+        const next = { ...prev };
+        delete next[docId];
+        return next;
+      });
     }
   };
 
@@ -164,7 +185,7 @@ export function AdminVerificationQueue({
       return;
     }
 
-    setLoading(true);
+    setBusyDocs((prev) => ({ ...prev, [docId]: "REJECT" }));
     setMessage(null);
 
     try {
@@ -191,20 +212,24 @@ export function AdminVerificationQueue({
           })
         );
 
-        if (selectedOrg) {
-          setSelectedOrg((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  documents: prev.documents.map((d) =>
-                    d.id === docId
-                      ? { ...d, status: "REJECTED" as const, rejectionReason }
-                      : d
-                  ),
-                }
-              : null
-          );
-        }
+        setSelectedOrg((prev) =>
+          prev
+            ? {
+                ...prev,
+                documents: prev.documents.map((d) =>
+                  d.id === docId
+                    ? { ...d, status: "REJECTED" as const, rejectionReason }
+                    : d
+                ),
+              }
+            : null
+        );
+
+        setActiveDoc((prev) =>
+          prev && prev.id === docId
+            ? { ...prev, status: "REJECTED", rejectionReason }
+            : prev
+        );
 
         setMessage({
           type: "success",
@@ -221,12 +246,16 @@ export function AdminVerificationQueue({
     } catch {
       setMessage({ type: "error", text: "Terjadi kesalahan sistem." });
     } finally {
-      setLoading(false);
+      setBusyDocs((prev) => {
+        const next = { ...prev };
+        delete next[docId];
+        return next;
+      });
     }
   };
 
   const handleToggleSuspend = async (orgId: string, currentStatus: string) => {
-    setLoading(true);
+    setBusyOrgId(orgId);
     setMessage(null);
 
     try {
@@ -273,7 +302,7 @@ export function AdminVerificationQueue({
     } catch {
       setMessage({ type: "error", text: "Terjadi kesalahan jaringan." });
     } finally {
-      setLoading(false);
+      setBusyOrgId(null);
     }
   };
 
@@ -452,7 +481,7 @@ export function AdminVerificationQueue({
                                 org.verificationStatus
                               )
                             }
-                            disabled={loading}
+                            disabled={busyOrgId === org.id}
                             title={
                               org.verificationStatus === "SUSPENDED"
                                 ? "Aktifkan Akun"
@@ -626,10 +655,17 @@ export function AdminVerificationQueue({
                           <button
                             type="button"
                             onClick={() => handleApproveDoc(doc.id)}
-                            disabled={loading || doc.status === "VERIFIED"}
+                            disabled={
+                              Boolean(busyDocs[doc.id]) ||
+                              doc.status === "VERIFIED"
+                            }
                             className="inline-flex items-center gap-1 rounded-[4px] bg-[#15803D] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#166534] disabled:opacity-40 transition-colors"
                           >
-                            <CheckCircle2 className="h-3 w-3" />
+                            {busyDocs[doc.id] === "APPROVE" ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <CheckCircle2 className="h-3 w-3" />
+                            )}
                             Setujui
                           </button>
 
@@ -639,10 +675,14 @@ export function AdminVerificationQueue({
                               setRejectingDocId(doc.id);
                               setActiveDoc(doc);
                             }}
-                            disabled={loading}
+                            disabled={Boolean(busyDocs[doc.id])}
                             className="inline-flex items-center gap-1 rounded-[4px] bg-[#B91C1C] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#991B1B] disabled:opacity-40 transition-colors"
                           >
-                            <XCircle className="h-3 w-3" />
+                            {busyDocs[doc.id] === "REJECT" ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <XCircle className="h-3 w-3" />
+                            )}
                             Tolak
                           </button>
                         </div>
@@ -693,10 +733,13 @@ export function AdminVerificationQueue({
                               <button
                                 type="button"
                                 onClick={() => handleRejectDoc(doc.id)}
-                                disabled={loading || !rejectionReason.trim()}
+                                disabled={
+                                  Boolean(busyDocs[doc.id]) ||
+                                  !rejectionReason.trim()
+                                }
                                 className="inline-flex items-center gap-1 rounded-[4px] bg-[#B91C1C] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#991B1B] disabled:opacity-40"
                               >
-                                {loading && (
+                                {busyDocs[doc.id] === "REJECT" && (
                                   <Loader2 className="h-3 w-3 animate-spin" />
                                 )}
                                 Konfirmasi Penolakan

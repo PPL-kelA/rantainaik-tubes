@@ -165,7 +165,7 @@ export function UmkmScoutingClient({
               placeholder="Cari nama konveksi, kota/daerah, jenis pakaian (seragam, kaos, polo), atau tipe mesin..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full border-0 focus:ring-0 shadow-none px-0"
+              className="w-full"
             />
           </div>
 

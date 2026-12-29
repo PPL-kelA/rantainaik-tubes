@@ -50,89 +50,180 @@ export interface WizardItem {
   sizes: WizardItemSize[];
 }
 
+export interface InitialRfqData {
+  sourceRfqNumber: string;
+  categoryType: RfqCategoryType;
+  title: string;
+  contextDescription: string;
+  visibility: "TERBUKA" | "UNDANGAN";
+  allocationMode: "TUNGGAL" | "LOT";
+  maxLotsPerUmkm: number;
+  materialConsistencyRule: MaterialConsistencyRule;
+  goldenSampleType: ReferenceStandard["goldenSampleType"];
+  dimensionTolerance: string;
+  colorReference: string;
+  aqlStandard: string;
+  pricePolicy: LotPricePolicy;
+  allowBackupLot: boolean;
+  needSample: boolean;
+  sampleCostBearer: string;
+  sampleCount: number;
+  sampleDeadlineDays: number;
+  qaDeadline: string;
+  quotationDeadline: string;
+  targetDeliveryDate: string;
+  deliveryLocation: string;
+  stage1Percent: number;
+  indicativeBudget: string;
+  evalWeights: {
+    price: number;
+    compliance: number;
+    timeline: number;
+    reputation: number;
+  };
+  items: WizardItem[];
+  lots: LotSplitResult[];
+}
+
 interface WizardProps {
   userOrgId: string;
   userName: string;
+  defaultVisibility?: "TERBUKA" | "UNDANGAN";
+  initialRfq?: InitialRfqData;
 }
 
-export function RfqWizardClient({ userName }: Partial<WizardProps>) {
+export function RfqWizardClient({
+  userName,
+  defaultVisibility = "TERBUKA",
+  initialRfq,
+}: Partial<WizardProps>) {
   const router = useRouter();
   const [currentStep, setCurrentStep] = useState(1);
   const totalSteps = 10;
 
   // Form State
-  const [categoryType, setCategoryType] = useState<RfqCategoryType>("SERAGAM");
-  const [title, setTitle] = useState("");
-  const [contextDescription, setContextDescription] = useState("");
+  const [categoryType, setCategoryType] = useState<RfqCategoryType>(
+    initialRfq?.categoryType ?? "SERAGAM"
+  );
+  const [title, setTitle] = useState(initialRfq?.title ?? "");
+  const [contextDescription, setContextDescription] = useState(
+    initialRfq?.contextDescription ?? ""
+  );
   const [visibility, setVisibility] = useState<"TERBUKA" | "UNDANGAN">(
-    "TERBUKA"
+    initialRfq?.visibility ?? defaultVisibility
   );
 
   // Step 3: Items
-  const [items, setItems] = useState<WizardItem[]>([
-    {
-      name: "Kemeja Kerja Kantor Lengan Panjang",
-      fabricType: "Katun TC 140 gsm",
-      gsmMin: 135,
-      gsmMax: 145,
-      color: "Biru Navy",
-      materialProvidedByBuyer: false,
-      referencePhotoUrl:
-        "https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=600",
-      techPackUrl: "",
-      constructionNotes: "Kerah tegak formal, saku bobok kiri.",
-      decorationType: "BORDIR",
-      decorationPlacement: "Dada Kiri",
-      labelPackingNotes: "Packing per nama karyawan dengan hangtag.",
-      quantityTolerancePercent: 3.0,
-      dimensionTolerance: "±1 cm",
-      aqlStandard: "AQL 2.5",
-      needLabTest: true,
-      totalQuantity: 200,
-      sizes: [
-        { size: "S", quantity: 20 },
-        { size: "M", quantity: 70 },
-        { size: "L", quantity: 70 },
-        { size: "XL", quantity: 30 },
-        { size: "XXL", quantity: 10 },
-      ],
-    },
-  ]);
+  const [items, setItems] = useState<WizardItem[]>(
+    () =>
+      initialRfq?.items ?? [
+        {
+          name: "Kemeja Kerja Kantor Lengan Panjang",
+          fabricType: "Katun TC 140 gsm",
+          gsmMin: 135,
+          gsmMax: 145,
+          color: "Biru Navy",
+          materialProvidedByBuyer: false,
+          referencePhotoUrl:
+            "https://images.unsplash.com/photo-1602810318383-e386cc2a3ccf?w=600",
+          techPackUrl: "",
+          constructionNotes: "Kerah tegak formal, saku bobok kiri.",
+          decorationType: "BORDIR",
+          decorationPlacement: "Dada Kiri",
+          labelPackingNotes: "Packing per nama karyawan dengan hangtag.",
+          quantityTolerancePercent: 3.0,
+          dimensionTolerance: "±1 cm",
+          aqlStandard: "AQL 2.5",
+          needLabTest: true,
+          totalQuantity: 200,
+          sizes: [
+            { size: "S", quantity: 20 },
+            { size: "M", quantity: 70 },
+            { size: "L", quantity: 70 },
+            { size: "XL", quantity: 30 },
+            { size: "XXL", quantity: 10 },
+          ],
+        },
+      ]
+  );
 
   // Step 4: Alokasi
   const [allocationMode, setAllocationMode] = useState<"TUNGGAL" | "LOT">(
-    "TUNGGAL"
+    initialRfq?.allocationMode ?? "TUNGGAL"
   );
-  const [lotCount, setLotCount] = useState<number>(4);
-  const [lots, setLots] = useState<LotSplitResult[]>([]);
-  const [maxLotsPerUmkm, setMaxLotsPerUmkm] = useState<number>(1);
+  const [lotCount, setLotCount] = useState<number>(
+    initialRfq?.lots.length ? initialRfq.lots.length : 4
+  );
+  const [lots, setLots] = useState<LotSplitResult[]>(initialRfq?.lots ?? []);
+  const [maxLotsPerUmkm, setMaxLotsPerUmkm] = useState<number>(
+    initialRfq?.maxLotsPerUmkm ?? 1
+  );
   const [materialConsistencyRule, setMaterialConsistencyRule] =
-    useState<MaterialConsistencyRule>("SATU_SUMBER");
+    useState<MaterialConsistencyRule>(
+      initialRfq?.materialConsistencyRule ?? "SATU_SUMBER"
+    );
   const [goldenSampleType, setGoldenSampleType] = useState<
     ReferenceStandard["goldenSampleType"]
-  >("TECH_PACK_AND_SAMPLE");
-  const [dimensionTolerance, setDimensionTolerance] = useState("±1 cm");
-  const [colorReference, setColorReference] = useState("KTC-140-NVY");
-  const [aqlStandard, setAqlStandard] = useState("2.5");
-  const [pricePolicy, setPricePolicy] = useState<LotPricePolicy>("PAY_AS_BID");
-  const [allowBackupLot, setAllowBackupLot] = useState(true);
+  >(initialRfq?.goldenSampleType ?? "TECH_PACK_AND_SAMPLE");
+  const [dimensionTolerance, setDimensionTolerance] = useState(
+    initialRfq?.dimensionTolerance ?? "±1 cm"
+  );
+  const [colorReference, setColorReference] = useState(
+    initialRfq?.colorReference ?? "KTC-140-NVY"
+  );
+  const [aqlStandard, setAqlStandard] = useState(
+    initialRfq?.aqlStandard ?? "2.5"
+  );
+  const [pricePolicy, setPricePolicy] = useState<LotPricePolicy>(
+    initialRfq?.pricePolicy ?? "PAY_AS_BID"
+  );
+  const [allowBackupLot, setAllowBackupLot] = useState(
+    initialRfq?.allowBackupLot ?? true
+  );
+
+  const [customSizeInputs, setCustomSizeInputs] = useState<
+    Record<number, string>
+  >({});
 
   const handleAutoSplitLots = (
     count: number,
     mode: "rata" | "proporsi" = "rata"
   ) => {
-    const primaryItem = items[0];
-    if (!primaryItem) return;
+    if (items.length === 0) return;
     setLotCount(count);
-    setLots(
-      mode === "proporsi"
-        ? splitIntoLotsProportional(primaryItem.sizes, count)
-        : splitIntoLots(primaryItem.sizes, count)
+    const lotNames = ["A", "B", "C", "D"];
+    const merged: LotSplitResult[] = Array.from(
+      { length: count },
+      (_, idx) => ({
+        name: lotNames[idx] ?? `Lot-${idx + 1}`,
+        qtyTotal: 0,
+        sizes: [],
+      })
     );
+
+    items.forEach((item, itemIndex) => {
+      const split =
+        mode === "proporsi"
+          ? splitIntoLotsProportional(item.sizes, count)
+          : splitIntoLots(item.sizes, count);
+      split.forEach((lotSlice, lotIdx) => {
+        for (const s of lotSlice.sizes) {
+          merged[lotIdx].sizes.push({
+            itemIndex,
+            size: s.size,
+            quantity: s.quantity,
+          });
+        }
+        merged[lotIdx].qtyTotal += lotSlice.qtyTotal;
+      });
+    });
+
+    setLots(merged);
   };
 
   const handleLotCellChange = (
     lotIdx: number,
+    itemIndex: number,
     sizeName: string,
     newQty: number
   ) => {
@@ -140,7 +231,9 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
       prev.map((lot, idx) => {
         if (idx !== lotIdx) return lot;
         const updatedSizes = lot.sizes.map((s) =>
-          s.size === sizeName ? { ...s, quantity: Math.max(0, newQty) } : s
+          (s.itemIndex ?? 0) === itemIndex && s.size === sizeName
+            ? { ...s, quantity: Math.max(0, newQty) }
+            : s
         );
         return {
           ...lot,
@@ -157,42 +250,64 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
   const [needCorporateExp, setNeedCorporateExp] = useState(false);
 
   // Step 6: Sampel
-  const [needSample, setNeedSample] = useState(true);
-  const [sampleCostBearer, setSampleCostBearer] = useState("DIKREDITKAN");
-  const [sampleCount, setSampleCount] = useState(1);
-  const [sampleDeadlineDays, setSampleDeadlineDays] = useState(7);
+  const [needSample, setNeedSample] = useState(initialRfq?.needSample ?? true);
+  const [sampleCostBearer, setSampleCostBearer] = useState(
+    initialRfq?.sampleCostBearer ?? "DIKREDITKAN"
+  );
+  const [sampleCount, setSampleCount] = useState(initialRfq?.sampleCount ?? 1);
+  const [sampleDeadlineDays, setSampleDeadlineDays] = useState(
+    initialRfq?.sampleDeadlineDays ?? 7
+  );
 
   // Step 7: Jadwal & Lokasi (Lazy initializer untuk memenuhi react-hooks/purity)
   const [qaDeadline, setQaDeadline] = useState(() => {
-    return new Date(Date.now() + 15 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .split("T")[0];
+    return (
+      initialRfq?.qaDeadline ||
+      new Date(Date.now() + 15 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .split("T")[0]
+    );
   });
   const [quotationDeadline, setQuotationDeadline] = useState(() => {
-    return new Date(Date.now() + 22 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .split("T")[0];
+    return (
+      initialRfq?.quotationDeadline ||
+      new Date(Date.now() + 22 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .split("T")[0]
+    );
   });
   const [targetDeliveryDate, setTargetDeliveryDate] = useState(() => {
-    return new Date(Date.now() + 75 * 24 * 60 * 60 * 1000)
-      .toISOString()
-      .split("T")[0];
+    return (
+      initialRfq?.targetDeliveryDate ||
+      new Date(Date.now() + 75 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .split("T")[0]
+    );
   });
   const [deliveryLocation, setDeliveryLocation] = useState(
-    "Gudang Pusat Logistik, Daan Mogot, Tangerang"
+    initialRfq?.deliveryLocation ??
+      "Gudang Pusat Logistik, Daan Mogot, Tangerang"
   );
 
   // Step 8: Komersial & Pembayaran
-  const [indicativeBudget, setIndicativeBudget] = useState("35000000");
+  const [stage1Percent, setStage1Percent] = useState<number>(
+    initialRfq?.stage1Percent ?? 30
+  );
+  const stage2Percent = 100 - stage1Percent;
+  const [indicativeBudget, setIndicativeBudget] = useState(
+    initialRfq?.indicativeBudget ?? "35000000"
+  );
   const hideBudget = false;
 
   // Step 9: Bobot Evaluasi
-  const [evalWeights, setEvalWeights] = useState({
-    price: 35,
-    compliance: 25,
-    timeline: 20,
-    reputation: 20,
-  });
+  const [evalWeights, setEvalWeights] = useState(
+    initialRfq?.evalWeights ?? {
+      price: 35,
+      compliance: 25,
+      timeline: 20,
+      reputation: 20,
+    }
+  );
 
   // UI state
   const [savingDraft, setSavingDraft] = useState(false);
@@ -254,6 +369,77 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
     setItems(updated);
   };
 
+  const handleAddItemSize = (itemIdx: number, rawLabel: string) => {
+    const label = rawLabel.trim();
+    if (!label) return;
+    setItems((prev) =>
+      prev.map((it, idx) => {
+        if (idx !== itemIdx) return it;
+        if (it.sizes.some((s) => s.size.toLowerCase() === label.toLowerCase())) {
+          return it;
+        }
+        const nextSizes = [...it.sizes, { size: label, quantity: 0 }];
+        return {
+          ...it,
+          sizes: nextSizes,
+          totalQuantity: nextSizes.reduce((s, cur) => s + cur.quantity, 0),
+        };
+      })
+    );
+    setCustomSizeInputs((prev) => ({ ...prev, [itemIdx]: "" }));
+  };
+
+  const handleRemoveItemSize = (itemIdx: number, sizeIdx: number) => {
+    setItems((prev) =>
+      prev.map((it, idx) => {
+        if (idx !== itemIdx || it.sizes.length <= 1) return it;
+        const nextSizes = it.sizes.filter((_, i) => i !== sizeIdx);
+        return {
+          ...it,
+          sizes: nextSizes,
+          totalQuantity: nextSizes.reduce((s, cur) => s + cur.quantity, 0),
+        };
+      })
+    );
+  };
+
+  const handleApplySizePreset = (
+    itemIdx: number,
+    preset: "ALL_SIZE" | "M_XL" | "APPAREL"
+  ) => {
+    setItems((prev) =>
+      prev.map((it, idx) => {
+        if (idx !== itemIdx) return it;
+        const currentTotal = it.totalQuantity || 50;
+        let nextSizes: WizardItemSize[];
+        if (preset === "ALL_SIZE") {
+          nextSizes = [{ size: "All Size", quantity: currentTotal }];
+        } else if (preset === "M_XL") {
+          const base = Math.floor(currentTotal / 3);
+          nextSizes = [
+            { size: "M", quantity: base },
+            { size: "L", quantity: base },
+            { size: "XL", quantity: currentTotal - base * 2 },
+          ];
+        } else {
+          const base = Math.floor(currentTotal / 5);
+          nextSizes = [
+            { size: "S", quantity: base },
+            { size: "M", quantity: base },
+            { size: "L", quantity: base },
+            { size: "XL", quantity: base },
+            { size: "XXL", quantity: currentTotal - base * 4 },
+          ];
+        }
+        return {
+          ...it,
+          sizes: nextSizes,
+          totalQuantity: nextSizes.reduce((s, cur) => s + cur.quantity, 0),
+        };
+      })
+    );
+  };
+
   const buildPayload = () => {
     const requirements = [];
     if (needNib) {
@@ -307,6 +493,7 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
       quotationDeadline: `${quotationDeadline}T23:59:59Z`,
       targetDeliveryDate: `${targetDeliveryDate}T23:59:59Z`,
       deliveryLocation,
+      releaseTerms: { stage1Percent, stage2Percent },
       indicativeBudget: indicativeBudget ? Number(indicativeBudget) : null,
       hideBudget,
       evaluationWeights: evalWeights,
@@ -419,6 +606,16 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
             style={{ width: `${(currentStep / totalSteps) * 100}%` }}
           />
         </div>
+
+        {initialRfq && (
+          <div className="rounded-[4px] border border-[#2862E0]/25 bg-[#EFF4FE] px-4 py-3 text-xs text-[#1E40AF]">
+            Seluruh field sudah disalin dari{" "}
+            <strong className="font-mono">{initialRfq.sourceRfqNumber}</strong>{" "}
+            dengan mode visibilitas{" "}
+            <strong className="font-mono">{visibility}</strong>. Silakan ubah
+            hanya bagian yang dinegosiasikan lalu terbitkan RFQ baru.
+          </div>
+        )}
 
         {/* Notifikasi Error / Sukses */}
         {errorMsg && (
@@ -738,23 +935,64 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                     </div>
                   </div>
 
-                  {/* Rincian Ukuran S-XXL */}
-                  <div className="space-y-2 pt-2 border-t border-[#E5E7EB]">
-                    <div className="flex items-center justify-between">
+                  {/* Rincian Ukuran Fleksibel (Pakaian & Non-Pakaian) */}
+                  <div className="space-y-3 pt-2 border-t border-[#E5E7EB]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-semibold text-[#374151]">
-                        Rincian Ukuran & Jumlah (R-02):
+                        Rincian Ukuran / Varian & Jumlah (R-02):
                       </span>
-                      <span className="font-bold text-[#1D4ED8] bg-white px-2 py-0.5 rounded-md border border-[#E5E7EB]">
-                        Total Item: {item.totalQuantity} pcs
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleApplySizePreset(itemIdx, "ALL_SIZE")
+                          }
+                          className="rounded border border-[#D1D5DB] bg-white px-2 py-0.5 text-[10px] font-medium text-[#374151] hover:bg-[#EFF6FF] hover:border-[#1D4ED8]"
+                        >
+                          All Size (Non-Pakaian)
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleApplySizePreset(itemIdx, "M_XL")}
+                          className="rounded border border-[#D1D5DB] bg-white px-2 py-0.5 text-[10px] font-medium text-[#374151] hover:bg-[#EFF6FF] hover:border-[#1D4ED8]"
+                        >
+                          M–XL
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleApplySizePreset(itemIdx, "APPAREL")
+                          }
+                          className="rounded border border-[#D1D5DB] bg-white px-2 py-0.5 text-[10px] font-medium text-[#374151] hover:bg-[#EFF6FF] hover:border-[#1D4ED8]"
+                        >
+                          S–XXL
+                        </button>
+                        <span className="font-bold text-[#1D4ED8] bg-white px-2 py-0.5 rounded-md border border-[#E5E7EB]">
+                          Total Item: {item.totalQuantity} pcs
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="grid grid-cols-5 gap-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                       {item.sizes.map((s: WizardItemSize, sizeIdx: number) => (
-                        <div key={s.size} className="text-center">
-                          <label className="font-bold text-[11px] text-[#4B5563] block">
-                            {s.size}
-                          </label>
+                        <div key={`${itemIdx}-${s.size}`} className="text-center">
+                          <div className="flex items-center justify-center gap-1 mb-0.5">
+                            <label className="font-bold text-[11px] text-[#4B5563]">
+                              {s.size}
+                            </label>
+                            {item.sizes.length > 1 && (
+                              <button
+                                type="button"
+                                title={`Hapus ukuran ${s.size}`}
+                                onClick={() =>
+                                  handleRemoveItemSize(itemIdx, sizeIdx)
+                                }
+                                className="text-[10px] text-[#B91C1C] hover:underline"
+                              >
+                                ×
+                              </button>
+                            )}
+                          </div>
                           <input
                             type="number"
                             min="0"
@@ -770,6 +1008,42 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                           />
                         </div>
                       ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      <input
+                        type="text"
+                        value={customSizeInputs[itemIdx] ?? ""}
+                        onChange={(e) =>
+                          setCustomSizeInputs((prev) => ({
+                            ...prev,
+                            [itemIdx]: e.target.value,
+                          }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleAddItemSize(
+                              itemIdx,
+                              customSizeInputs[itemIdx] ?? ""
+                            );
+                          }
+                        }}
+                        placeholder="Ukuran / varian kustom (mis. 30x40cm, Jumbo, Tipe A)"
+                        className="flex-1 min-w-[200px] rounded-md border border-[#D1D5DB] px-2.5 py-1.5 text-[11px] bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleAddItemSize(
+                            itemIdx,
+                            customSizeInputs[itemIdx] ?? ""
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-md border border-[#1D4ED8] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF]"
+                      >
+                        <Plus className="h-3 w-3" /> Tambah Ukuran
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -882,60 +1156,118 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                     </div>
 
                     {lots.length > 0 && (
-                      <div className="overflow-x-auto border border-[#E5E7EB]">
-                        <table className="w-full text-left text-xs">
-                          <thead className="border-b border-[#E5E7EB] bg-[#F9FAFB] text-[#374151]">
-                            <tr>
-                              <th className="px-3 py-2 font-semibold">Lot</th>
-                              {lots[0].sizes.map((s) => (
-                                <th
-                                  key={s.size}
-                                  className="px-3 py-2 font-semibold"
+                      <div className="space-y-4">
+                        {items.map((item, itemIdx) => {
+                          const itemLotTotal = lots.reduce(
+                            (sum, lot) =>
+                              sum +
+                              lot.sizes
+                                .filter((s) => (s.itemIndex ?? 0) === itemIdx)
+                                .reduce((ss, cur) => ss + cur.quantity, 0),
+                            0
+                          );
+                          const isItemExact =
+                            itemLotTotal === item.totalQuantity;
+                          return (
+                            <div
+                              key={itemIdx}
+                              className="overflow-x-auto border border-[#E5E7EB] rounded-[4px] bg-white"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E7EB] bg-[#F9FAFB] px-3 py-2 text-xs">
+                                <span className="font-semibold text-[#111827]">
+                                  Item #{itemIdx + 1}: {item.name}
+                                </span>
+                                <span
+                                  className={`font-mono text-[11px] font-semibold px-2 py-0.5 rounded-[2px] ${
+                                    isItemExact
+                                      ? "bg-[#DCFCE7] text-[#166534]"
+                                      : "bg-[#FEE2E2] text-[#991B1B]"
+                                  }`}
                                 >
-                                  {s.size}
-                                </th>
-                              ))}
-                              <th className="px-3 py-2 font-semibold">Total</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-[#E5E7EB]">
-                            {lots.map((lot, lotIdx) => (
-                              <tr key={lot.name}>
-                                <td className="px-3 py-2 font-semibold text-[#111827]">
-                                  Lot {lot.name}
-                                </td>
-                                {lot.sizes.map((s) => (
-                                  <td key={s.size} className="px-2 py-1.5">
-                                    <input
-                                      type="number"
-                                      min={0}
-                                      value={s.quantity}
-                                      onChange={(e) =>
-                                        handleLotCellChange(
-                                          lotIdx,
-                                          s.size,
-                                          Number(e.target.value)
-                                        )
-                                      }
-                                      className="w-16 rounded border border-[#8B93A1] px-2 py-1 text-xs"
-                                    />
-                                  </td>
-                                ))}
-                                <td className="px-3 py-2 font-bold text-[#111827]">
-                                  {lot.qtyTotal} pcs
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                                  {itemLotTotal} / {item.totalQuantity} pcs
+                                </span>
+                              </div>
+                              <table className="w-full text-left text-xs">
+                                <thead className="border-b border-[#E5E7EB] bg-[#FAFBFC] text-[#374151]">
+                                  <tr>
+                                    <th className="px-3 py-2 font-semibold">
+                                      Lot
+                                    </th>
+                                    {item.sizes.map((s) => (
+                                      <th
+                                        key={`${itemIdx}-${s.size}`}
+                                        className="px-3 py-2 font-semibold"
+                                      >
+                                        {s.size}
+                                      </th>
+                                    ))}
+                                    <th className="px-3 py-2 font-semibold">
+                                      Subtotal
+                                    </th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-[#E5E7EB]">
+                                  {lots.map((lot, lotIdx) => {
+                                    const itemSizesInLot = lot.sizes.filter(
+                                      (s) => (s.itemIndex ?? 0) === itemIdx
+                                    );
+                                    const rowSubtotal = itemSizesInLot.reduce(
+                                      (ss, cur) => ss + cur.quantity,
+                                      0
+                                    );
+                                    return (
+                                      <tr key={`${itemIdx}-${lot.name}`}>
+                                        <td className="px-3 py-2 font-semibold text-[#111827]">
+                                          Lot {lot.name}
+                                        </td>
+                                        {item.sizes.map((sz) => {
+                                          const cell = itemSizesInLot.find(
+                                            (s) => s.size === sz.size
+                                          );
+                                          return (
+                                            <td
+                                              key={`${itemIdx}-${lot.name}-${sz.size}`}
+                                              className="px-2 py-1.5"
+                                            >
+                                              <input
+                                                type="number"
+                                                min={0}
+                                                value={cell?.quantity ?? 0}
+                                                onChange={(e) =>
+                                                  handleLotCellChange(
+                                                    lotIdx,
+                                                    itemIdx,
+                                                    sz.size,
+                                                    Number(e.target.value)
+                                                  )
+                                                }
+                                                className="w-16 rounded border border-[#8B93A1] px-2 py-1 text-xs font-mono"
+                                              />
+                                            </td>
+                                          );
+                                        })}
+                                        <td className="px-3 py-2 font-mono font-bold text-[#111827]">
+                                          {rowSubtotal} pcs
+                                        </td>
+                                      </tr>
+                                    );
+                                  })}
+                                </tbody>
+                              </table>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
 
                     {(() => {
-                      const totalItemQty = items[0]?.totalQuantity ?? 0;
+                      const totalAllItemsQty = items.reduce(
+                        (s, it) => s + (it.totalQuantity || 0),
+                        0
+                      );
                       const lotCheck = validateLotAllocation({
                         allocationMode: "LOT",
-                        totalItemQuantity: totalItemQty,
+                        totalItemQuantity: totalAllItemsQty,
                         maxLotsPerUmkm,
                         materialConsistencyRule,
                         referenceStandard: {
@@ -952,12 +1284,13 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                         <div className="space-y-1.5">
                           <div
                             className={`rounded border px-3 py-2 text-xs font-medium ${
-                              sumLots === totalItemQty
+                              sumLots === totalAllItemsQty
                                 ? "border-[#BBF7D0] bg-[#F0FDF4] text-[#166534]"
                                 : "border-[#FECACA] bg-[#FEF2F2] text-[#991B1B]"
                             }`}
                           >
-                            Total alokasi lot: {sumLots} / {totalItemQty} pcs
+                            Total alokasi seluruh lot: {sumLots} /{" "}
+                            {totalAllItemsQty} pcs ({items.length} item)
                           </div>
                           {lotCheck.errors.map((err, i) => (
                             <p key={i} className="text-xs text-[#991B1B]">
@@ -1355,24 +1688,78 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
               </div>
 
               <div className="space-y-3 text-xs">
-                <div className="p-4 rounded-lg bg-[#EFF6FF] border border-[#DBEAFE] space-y-2 text-[#1E40AF]">
-                  <span className="font-bold text-xs block">
-                    Termin Rilis Escrow Standar:
-                  </span>
-                  <ul className="list-disc pl-4 space-y-1 text-xs">
-                    <li>
-                      <strong>30%</strong> saat bahan baku kain tiba dan
-                      diverifikasi di workshop UMKM.
-                    </li>
-                    <li>
-                      <strong>70%</strong> setelah seluruh pesanan lolos QC
-                      akhir dan diterima di lokasi.
-                    </li>
-                  </ul>
-                  <span className="text-[11px] text-[#1E3A8A] block pt-1">
-                    * Komisi platform 5% dipotong otomatis dari tiap dana yang
-                    dirilis ke UMKM.
-                  </span>
+                <div className="rounded-[4px] border border-[#E5E7EB] bg-[#FAFBFC] divide-y divide-[#E5E7EB]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 bg-white">
+                    <div>
+                      <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-[#5B6475] block">
+                        Termin Rilis Escrow
+                      </span>
+                      <span className="text-xs font-semibold text-[#0E1422]">
+                        Pembagian Pencairan Dana (Total 100%)
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {[20, 30, 40, 50].map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => setStage1Percent(pct)}
+                          className={`rounded-[2px] border px-2.5 py-1 font-mono text-[11px] font-semibold transition-colors ${
+                            stage1Percent === pct
+                              ? "border-[#2862E0] bg-[#2862E0] text-white"
+                              : "border-[#E5E7EB] bg-white text-[#5B6475] hover:border-[#2862E0] hover:text-[#2862E0]"
+                          }`}
+                        >
+                          {pct}:{100 - pct}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4">
+                    <label className="block space-y-1.5">
+                      <span className="text-xs font-medium text-[#0E1422]">
+                        Tahap 1 — Bahan Tiba (%)
+                      </span>
+                      <input
+                        type="number"
+                        min={10}
+                        max={70}
+                        value={stage1Percent}
+                        onChange={(e) => {
+                          const v = Math.min(
+                            70,
+                            Math.max(10, parseInt(e.target.value, 10) || 10)
+                          );
+                          setStage1Percent(v);
+                        }}
+                        className="w-full h-9 rounded-[4px] border border-[#E5E7EB] bg-white px-3 font-mono text-xs text-[#0E1422] focus:border-[#2862E0] focus:outline-none focus:ring-1 focus:ring-[#2862E0]"
+                      />
+                    </label>
+                    <label className="block space-y-1.5">
+                      <span className="text-xs font-medium text-[#5B6475]">
+                        Tahap 2 — Lolos QC Akhir (%)
+                      </span>
+                      <input
+                        type="number"
+                        disabled
+                        value={stage2Percent}
+                        className="w-full h-9 rounded-[4px] border border-[#E5E7EB] bg-[#F1F3F5] px-3 font-mono text-xs text-[#5B6475] cursor-not-allowed"
+                      />
+                    </label>
+                  </div>
+                  <div className="px-4 py-3 bg-[#EFF4FE] text-[11px] text-[#1E40AF] space-y-1">
+                    <p>
+                      <strong className="font-mono">{stage1Percent}%</strong>{" "}
+                      dirilis saat bahan baku tiba &amp; diverifikasi di
+                      workshop UMKM ·{" "}
+                      <strong className="font-mono">{stage2Percent}%</strong>{" "}
+                      dirilis setelah seluruh pesanan lolos QC akhir.
+                    </p>
+                    <p className="text-[#1E3A8A]/80">
+                      Komisi platform 5% dipotong otomatis dari tiap pencairan.
+                      Skema dapat diubah selama RFQ belum diterbitkan.
+                    </p>
+                  </div>
                 </div>
 
                 <div>
@@ -1523,7 +1910,10 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                 <div className="flex justify-between border-b border-[#E5E7EB] pb-2">
                   <span className="text-[#6B7280]">Kategori & Mode:</span>
                   <span className="font-bold text-[#111827]">
-                    {categoryType} · {allocationMode} (Satu Pemenang)
+                    {categoryType} ·{" "}
+                    {allocationMode === "LOT"
+                      ? "LOT (Split Award)"
+                      : "TUNGGAL (Satu Pemenang)"}
                   </span>
                 </div>
                 <div className="flex justify-between border-b border-[#E5E7EB] pb-2">
@@ -1537,6 +1927,12 @@ export function RfqWizardClient({ userName }: Partial<WizardProps>) {
                   <span className="text-[#6B7280]">Tenggat Penawaran:</span>
                   <span className="font-bold text-[#111827]">
                     {new Date(quotationDeadline).toLocaleDateString("id-ID")}
+                  </span>
+                </div>
+                <div className="flex justify-between border-b border-[#E5E7EB] pb-2">
+                  <span className="text-[#6B7280]">Termin Rilis Escrow:</span>
+                  <span className="font-bold font-mono text-[#111827]">
+                    {stage1Percent}% : {stage2Percent}%
                   </span>
                 </div>
                 <div className="flex justify-between">

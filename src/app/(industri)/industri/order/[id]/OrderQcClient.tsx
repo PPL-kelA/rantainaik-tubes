@@ -13,6 +13,8 @@ import {
 import {
   fundEscrowAction,
   releaseStageOneAction,
+  resetIndustryMilestoneAction,
+  updateIndustryMilestoneAction,
 } from "@/modules/escrow/actions";
 import { openDisputeAction } from "@/modules/escrow/dispute-actions";
 import {
@@ -53,6 +55,7 @@ interface OrderQcClientProps {
       stage: string;
       status: string;
       evidenceUrl: string | null;
+      evidenceNote?: string | null;
       completedAt: string | null;
     }>;
     qcRecords: Array<{
@@ -87,6 +90,7 @@ interface OrderQcClientProps {
     activeDisputeId: string | null;
     cancellationFeePercent: number;
     commissionPercent: number;
+    stage1Percent?: number;
     reviews?: SerializedReview[];
   };
 }
@@ -152,10 +156,35 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
   const [showFundModal, setShowFundModal] = useState(false);
   const [showStage1Modal, setShowStage1Modal] = useState(false);
   const [showCancelModal, setShowCancelModal] = useState(false);
+  const [returnMilestoneTarget, setReturnMilestoneTarget] = useState<{
+    id: string;
+    stage: string;
+    status: string;
+  } | null>(null);
+  const [returnStatusChoice, setReturnStatusChoice] = useState<
+    "IN_PRODUCTION" | "QC"
+  >("IN_PRODUCTION");
+  const [returnUrl, setReturnUrl] = useState("");
+  const [returnNote, setReturnNote] = useState("");
+  const [busyReturn, setBusyReturn] = useState(false);
   const isBeforeMaterial =
     order.status === "AWAITING_FUNDING" || order.status === "CONFIRMED";
 
-  const stage1Gross = Math.floor((Number(order.totalAmount) * 30) / 100);
+  const stage1Percent = order.stage1Percent ?? 30;
+  const stage2Percent = 100 - stage1Percent;
+  const stage1Gross = Math.floor(
+    (Number(order.totalAmount) * stage1Percent) / 100
+  );
+  const materialMilestone = order.milestones.find(
+    (m) => m.stage === "BAHAN_TIBA"
+  );
+  const isMaterialReported = Boolean(
+    materialMilestone &&
+      (materialMilestone.status === "QC" ||
+        materialMilestone.status === "IN_PRODUCTION" ||
+        materialMilestone.status === "RELEASED" ||
+        materialMilestone.completedAt)
+  );
   const stage1Commission = Math.floor(
     (stage1Gross * order.commissionPercent) / 100
   );
@@ -176,6 +205,7 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
     setMessage(
       `Pendanaan escrow penuh Rp${formatMoney(order.totalAmount)} berhasil! Saldo tertahan dan siap masuk tahap bahan tiba.`
     );
+    window.dispatchEvent(new Event("rn-notif-refresh"));
     router.refresh();
   }
 
@@ -191,11 +221,12 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
       return;
     }
     setReleaseNotice(
-      `Dana tahap 1 (30%) Rp${formatMoney(response.grossAmount)} dirilis: komisi platform Rp${formatMoney(response.commission)}, diterima bersih UMKM Rp${formatMoney(response.payout)}. Sisa escrow Rp${formatMoney(response.remainingBalance)}.`
+      `Dana tahap 1 (${response.stage1Percent ?? stage1Percent}%) Rp${formatMoney(response.grossAmount)} dirilis: komisi platform Rp${formatMoney(response.commission)}, diterima bersih UMKM Rp${formatMoney(response.payout)}. Sisa escrow Rp${formatMoney(response.remainingBalance)}.`
     );
     setMessage(
       "Bahan baku telah dikonfirmasi tiba. UMKM dapat melanjutkan produksi."
     );
+    window.dispatchEvent(new Event("rn-notif-refresh"));
     router.refresh();
   }
 
@@ -245,13 +276,16 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
     setMessage(
       [
         response.result === "FAILED"
-          ? "QC gagal tersimpan. Dana tahap 2 tetap ditahan; ajukan rework dengan tenggat yang disepakati."
-          : "Hasil QC tersimpan.",
+          ? "QC gagal tersimpan. Dana tahap 2 tetap ditahan; milestone 6 (RETUR_DARI_INDUSTRI), 7 (PROSES_REWORK_UMKM), dan 8 (KIRIM_PERBAIKAN) telah ditambahkan."
+          : !response.release
+            ? "Hasil QC dengan catatan tersimpan. Karena masih ada unit reject, dana tahap 2 tetap ditahan hingga barang diretur, diperbaiki, dikirim ulang, dan QC ulang lolos (milestone 6–8 aktif)."
+            : "Hasil QC tersimpan.",
         response.warning,
       ]
         .filter(Boolean)
         .join(" ")
     );
+    window.dispatchEvent(new Event("rn-notif-refresh"));
     router.refresh();
   }
 
@@ -265,6 +299,7 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
       setMessage(
         "Penerimaan barang tercatat. Silakan isi hasil pemeriksaan QC."
       );
+      window.dispatchEvent(new Event("rn-notif-refresh"));
       router.refresh();
     }
   }
@@ -279,8 +314,61 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
     if (!response.success) setError(response.error ?? "Gagal meminta rework.");
     else {
       setMessage("Permintaan rework dan tenggatnya berhasil dicatat.");
+      window.dispatchEvent(new Event("rn-notif-refresh"));
       router.refresh();
     }
+  }
+
+  async function handleSubmitReturnMilestone(e: React.FormEvent) {
+    e.preventDefault();
+    if (!returnMilestoneTarget) return;
+    setBusyReturn(true);
+    setError(null);
+    setMessage(null);
+    const response = await updateIndustryMilestoneAction({
+      milestoneId: returnMilestoneTarget.id,
+      milestoneStatus: returnStatusChoice,
+      evidenceUrl: returnUrl.trim() || undefined,
+      evidenceNote: returnNote.trim() || undefined,
+    });
+    setBusyReturn(false);
+    if (!response.success) {
+      setError(response.error ?? "Gagal memperbarui progres retur.");
+      return;
+    }
+    const doneStage = returnMilestoneTarget.stage;
+    setReturnMilestoneTarget(null);
+    setReturnUrl("");
+    setReturnNote("");
+    setMessage(
+      `Progres retur pada milestone ${doneStage} (${returnStatusChoice === "QC" ? "COMPLETE" : "IN_PRODUCTION"}) berhasil disimpan.`
+    );
+    window.dispatchEvent(new Event("rn-notif-refresh"));
+    router.refresh();
+  }
+
+  async function handleResetReturnMilestone() {
+    if (!returnMilestoneTarget) return;
+    setBusyReturn(true);
+    setError(null);
+    setMessage(null);
+    const response = await resetIndustryMilestoneAction(
+      returnMilestoneTarget.id
+    );
+    setBusyReturn(false);
+    if (!response.success) {
+      setError(response.error ?? "Gagal membatalkan progres retur.");
+      return;
+    }
+    const doneStage = returnMilestoneTarget.stage;
+    setReturnMilestoneTarget(null);
+    setReturnUrl("");
+    setReturnNote("");
+    setMessage(
+      `Progres retur pada milestone ${doneStage} berhasil dibatalkan dan dikembalikan ke PENDING.`
+    );
+    window.dispatchEvent(new Event("rn-notif-refresh"));
+    router.refresh();
   }
 
   async function cancelBeforeMaterial() {
@@ -381,14 +469,17 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
           category={`${order.rfqNumber} · Order dan QC`}
           description={`${order.title} · ${order.supplierName}`}
           actions={
-            <Button variant="secondary" size="sm" asChild>
-              <Link
-                href={`/industri/sengketa?orderId=${order.id}`}
-                className="rounded-[4px] text-xs font-semibold text-[#B91C1C] border-[#DC2626]/30 hover:bg-[#FEF2F2]"
-              >
-                Buka Sengketa
-              </Link>
-            </Button>
+            order.escrowStatus !== "RELEASED" &&
+            BigInt(order.escrowBalance || "0") > BigInt(0) ? (
+              <Button variant="secondary" size="sm" asChild>
+                <Link
+                  href={`/industri/sengketa?orderId=${order.id}`}
+                  className="rounded-[4px] text-xs font-semibold text-[#B91C1C] border-[#DC2626]/30 hover:bg-[#FEF2F2]"
+                >
+                  Buka Sengketa
+                </Link>
+              </Button>
+            ) : null
           }
         />
         <div className="mt-4 flex flex-wrap gap-2">
@@ -446,14 +537,26 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
         </section>
       )}
 
-      {/* Aksi Rilis Tahap 1 — 30% saat Bahan Tiba (T14) */}
+      {/* Aksi Rilis Tahap 1 — sesuai termin RFQ saat Bahan Tiba (T14) */}
       {order.escrowStatus === "FUNDED" && order.status === "CONFIRMED" && (
-        <section className="bg-[#EFF4FE] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <section
+          className={`p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+            isMaterialReported ? "bg-[#EFF4FE]" : "bg-[#FFFBEB]"
+          }`}
+        >
           <div className="space-y-1">
-            <h2 className="text-sm font-semibold text-[#1E40AF]">
-              Tahap 1 (30%) — Konfirmasi Bahan Tiba
+            <h2
+              className={`text-sm font-semibold ${
+                isMaterialReported ? "text-[#1E40AF]" : "text-[#92400E]"
+              }`}
+            >
+              Tahap 1 ({stage1Percent}%) — Konfirmasi Bahan Tiba
             </h2>
-            <p className="text-xs text-[#1E40AF]/90">
+            <p
+              className={`text-xs ${
+                isMaterialReported ? "text-[#1E40AF]/90" : "text-[#B45309]"
+              }`}
+            >
               Rilis kotor{" "}
               <strong className="font-mono">
                 Rp{formatMoney(stage1Gross)}
@@ -471,14 +574,23 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
                 Rp{formatMoney(stage1Remaining)}
               </strong>
             </p>
+            {!isMaterialReported && (
+              <p className="text-[11px] font-medium text-[#92400E] pt-0.5">
+                Menunggu mitra UMKM melaporkan progres &amp; bukti pada
+                milestone <strong>1. BAHAN_TIBA</strong> di portal{" "}
+                <em>Order &amp; Dana Escrow</em> sebelum dana dapat dirilis.
+              </p>
+            )}
           </div>
           <Button
             size="sm"
-            disabled={busy}
+            disabled={busy || !isMaterialReported}
             onClick={() => setShowStage1Modal(true)}
-            className="rounded-[4px] bg-[#15803D] hover:bg-[#166534] text-xs font-semibold text-white shrink-0"
+            className="rounded-[4px] bg-[#15803D] hover:bg-[#166534] disabled:bg-[#9CA3AF] disabled:text-white text-xs font-semibold text-white shrink-0"
           >
-            Konfirmasi Bahan Tiba &amp; Rilis 30%
+            {isMaterialReported
+              ? `Konfirmasi Bahan Tiba & Rilis ${stage1Percent}%`
+              : "Menunggu Laporan UMKM"}
           </Button>
         </section>
       )}
@@ -525,7 +637,7 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
         </div>
       )}
 
-      {/* Modal Konfirmasi Rilis Tahap 1 (30%) */}
+      {/* Modal Konfirmasi Rilis Tahap 1 */}
       {showStage1Modal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
@@ -534,11 +646,13 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
         >
           <div className="w-full max-w-md rounded-[4px] border border-[#E5E7EB] bg-white p-6 space-y-4">
             <h3 className="font-heading text-base font-semibold text-[#0E1422]">
-              Konfirmasi Bahan Tiba &amp; Rilis 30%
+              Konfirmasi Bahan Tiba &amp; Rilis {stage1Percent}%
             </h3>
             <div className="rounded-[4px] border border-[#E5E7EB] bg-[#FAFBFC] p-3 text-xs space-y-1.5">
               <div className="flex justify-between">
-                <span className="text-[#5B6475]">Pencairan tahap 1 (30%):</span>
+                <span className="text-[#5B6475]">
+                  Pencairan tahap 1 ({stage1Percent}%):
+                </span>
                 <span className="font-mono font-semibold text-[#0E1422]">
                   Rp{formatMoney(stage1Gross)}
                 </span>
@@ -620,31 +734,82 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
           </dl>
           <ol className="mt-5 space-y-2.5">
             {order.milestones.map((milestone, idx) => {
-              const isReleased = milestone.status === "RELEASED";
-              const isActive = milestone.status === "IN_PRODUCTION";
+              const isShippingStage =
+                milestone.stage === "SIAP_KIRIM" ||
+                milestone.stage === "KIRIM_PERBAIKAN";
+              const isShippedOrder =
+                milestone.stage === "SIAP_KIRIM" &&
+                [
+                  "SHIPPED",
+                  "RECEIVED",
+                  "QC_FAILED",
+                  "QC_PASSED",
+                  "QC_PASSED_WITH_NOTES",
+                  "REWORK",
+                  "COMPLETED",
+                ].includes(order.status) &&
+                Boolean(milestone.evidenceNote || milestone.completedAt);
+              const isReworkShipped =
+                milestone.stage === "KIRIM_PERBAIKAN" &&
+                milestone.status === "QC" &&
+                Boolean(milestone.evidenceNote?.includes("Sudah terkirim"));
+
+              const isGreen =
+                milestone.status === "RELEASED" ||
+                isShippedOrder ||
+                isReworkShipped ||
+                (milestone.status === "QC" && !isShippingStage);
+              const isYellowReady =
+                milestone.status === "QC" &&
+                isShippingStage &&
+                !isShippedOrder &&
+                !isReworkShipped;
+              const isActive =
+                milestone.status === "IN_PRODUCTION" && !isGreen && !isYellowReady;
+
+              const badgeLabel =
+                milestone.status === "RELEASED"
+                  ? "RELEASED"
+                  : isShippedOrder || isReworkShipped
+                    ? "COMPLETE"
+                    : isYellowReady
+                      ? "READY"
+                      : milestone.status === "QC"
+                        ? "COMPLETE"
+                        : milestone.status;
+
               return (
                 <li
                   key={milestone.id}
                   className={`rounded-[4px] border px-3.5 py-2.5 text-xs flex items-center justify-between gap-3 ${
-                    isReleased
+                    isGreen
                       ? "border-[#15803D]/30 bg-[#F0FDF4]"
-                      : isActive
-                        ? "border-[#2862E0]/30 bg-[#EFF4FE]"
-                        : "border-[#E5E7EB] bg-[#FAFBFC]"
+                      : isYellowReady
+                        ? "border-[#D97706]/40 bg-[#FFFBEB]"
+                        : isActive
+                          ? "border-[#2862E0]/30 bg-[#EFF4FE]"
+                          : "border-[#E5E7EB] bg-[#FAFBFC]"
                   }`}
                 >
                   <div className="min-w-0 space-y-0.5">
                     <div
                       className={`font-semibold ${
-                        isReleased
+                        isGreen
                           ? "text-[#15803D]"
-                          : isActive
-                            ? "text-[#1E40AF]"
-                            : "text-[#0E1422]"
+                          : isYellowReady
+                            ? "text-[#92400E]"
+                            : isActive
+                              ? "text-[#1E40AF]"
+                              : "text-[#0E1422]"
                       }`}
                     >
                       {idx + 1}. {milestone.stage}
                     </div>
+                    {milestone.evidenceNote && (
+                      <div className="text-[11px] font-medium text-[#374151]">
+                        {milestone.evidenceNote}
+                      </div>
+                    )}
                     <div className="text-[11px] text-[#5B6475]">
                       {milestone.completedAt
                         ? `Diperbarui ${new Date(milestone.completedAt).toLocaleDateString("id-ID")}`
@@ -661,7 +826,44 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
                       </a>
                     )}
                   </div>
-                  <StatusBadge status={milestone.status} />
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span
+                      className={`rounded-[2px] px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                        isGreen
+                          ? "bg-[#DCFCE7] text-[#15803D]"
+                          : isYellowReady
+                            ? "bg-[#FEF3C7] text-[#92400E]"
+                            : isActive
+                              ? "bg-[#DBEAFE] text-[#1D4ED8]"
+                              : "bg-[#F1F3F5] text-[#5B6475]"
+                      }`}
+                    >
+                      {badgeLabel}
+                    </span>
+                    {(milestone.stage === "RETUR_DARI_INDUSTRI" ||
+                      milestone.stage === "RETUR_PERBAIKAN") &&
+                      milestone.status !== "RELEASED" && (
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => {
+                            setReturnMilestoneTarget({
+                              id: milestone.id,
+                              stage: milestone.stage,
+                              status: milestone.status,
+                            });
+                            setReturnStatusChoice(
+                              milestone.status === "QC" ? "QC" : "IN_PRODUCTION"
+                            );
+                            setReturnUrl(milestone.evidenceUrl ?? "");
+                            setReturnNote(milestone.evidenceNote ?? "");
+                          }}
+                          className="rounded-[4px] text-[11px] h-7 px-2.5 font-semibold"
+                        >
+                          Laporkan Progres Retur
+                        </Button>
+                      )}
+                  </div>
                 </li>
               );
             })}
@@ -694,7 +896,7 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
                 <strong>Sudah Dikirim (SHIPPED)</strong> di halaman{" "}
                 <em>Order &amp; Dana Escrow</em> UMKM, lalu klik{" "}
                 <strong>Konfirmasi barang diterima</strong> untuk memulai QC &amp;
-                rilis dana tahap 2 (70%).
+                rilis dana tahap 2 ({stage2Percent}%).
               </p>
             </div>
           )}
@@ -719,7 +921,18 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
               )}
             </div>
           )}
-          {order.status === "QC_FAILED" && (
+          {order.status === "QC_FAILED" && order.escrowStatus === "DISPUTED" && (
+            <div className="mt-3 space-y-2 border-l-2 border-[#B91C1C] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]">
+              <p className="font-semibold">
+                Order sedang dalam sengketa aktif (DISPUTED).
+              </p>
+              <p>
+                Permintaan rework langsung dibekukan sampai Admin memutuskan
+                mediasi sengketa (mis. keputusan <em>REWORK_FIRST</em>).
+              </p>
+            </div>
+          )}
+          {order.status === "QC_FAILED" && order.escrowStatus !== "DISPUTED" && (
             <div className="mt-3 space-y-2 border-l-2 border-[#B91C1C] bg-[#FEF2F2] p-3 text-xs text-[#991B1B]">
               <p>Hasil gagal tersimpan. Dana tahap 2 tetap ditahan.</p>
               <label className="block">
@@ -810,95 +1023,145 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
               </div>
               <fieldset className="space-y-2">
                 <legend className="text-xs font-medium text-[#374151]">
-                  Rincian cacat
+                  Rincian cacat (otomatis menghitung kolom Diterima &amp; Reject)
                 </legend>
-                {defects.map((defect, index) => (
-                  <div key={index} className="flex flex-wrap gap-2">
-                    <select
-                      value={defect.size}
-                      onChange={(event) =>
-                        setDefects(
-                          defects.map((entry, row) =>
-                            row === index
-                              ? { ...entry, size: event.target.value }
-                              : entry
-                          )
-                        )
-                      }
-                      className="border border-[#D1D5DB] px-2 py-1 text-xs"
-                    >
-                      {sizes.map((size) => (
-                        <option key={size}>{size}</option>
+                {(() => {
+                  const syncDefectsToCounts = (
+                    nextDefects: Array<{
+                      size: string;
+                      type: QcDefectType;
+                      quantity: number;
+                    }>
+                  ) => {
+                    setDefects(nextDefects);
+                    const defectSums: Record<string, number> = {};
+                    for (const d of nextDefects) {
+                      const q = Math.max(0, Number(d.quantity) || 0);
+                      defectSums[d.size] = (defectSums[d.size] ?? 0) + q;
+                    }
+                    const nextAccepted: Record<string, string> = {};
+                    const nextRejected: Record<string, string> = {};
+                    let totalDefectQty = 0;
+                    for (const sz of sizes) {
+                      const rej = defectSums[sz] ?? 0;
+                      totalDefectQty += rej;
+                      const orderedQty = orderedMap[sz];
+                      nextRejected[sz] = String(rej);
+                      nextAccepted[sz] =
+                        orderedQty !== undefined
+                          ? String(Math.max(0, orderedQty - rej))
+                          : (acceptedBySize[sz] ?? "");
+                    }
+                    setRejectedBySize(nextRejected);
+                    setAcceptedBySize(nextAccepted);
+                    if (totalDefectQty > 0 && result === "PASSED") {
+                      setResult("PASSED_WITH_NOTES");
+                    } else if (
+                      totalDefectQty === 0 &&
+                      result === "PASSED_WITH_NOTES"
+                    ) {
+                      setResult("PASSED");
+                    }
+                  };
+
+                  return (
+                    <>
+                      {defects.map((defect, index) => (
+                        <div key={index} className="flex flex-wrap gap-2">
+                          <select
+                            value={defect.size}
+                            onChange={(event) =>
+                              syncDefectsToCounts(
+                                defects.map((entry, row) =>
+                                  row === index
+                                    ? { ...entry, size: event.target.value }
+                                    : entry
+                                )
+                              )
+                            }
+                            className="border border-[#D1D5DB] px-2 py-1 text-xs rounded-[4px]"
+                          >
+                            {sizes.map((size) => (
+                              <option key={size}>{size}</option>
+                            ))}
+                          </select>
+                          <select
+                            value={defect.type}
+                            onChange={(event) =>
+                              syncDefectsToCounts(
+                                defects.map((entry, row) =>
+                                  row === index
+                                    ? {
+                                        ...entry,
+                                        type: event.target
+                                          .value as QcDefectType,
+                                      }
+                                    : entry
+                                )
+                              )
+                            }
+                            className="border border-[#D1D5DB] px-2 py-1 text-xs rounded-[4px]"
+                          >
+                            {QC_DEFECT_TYPES.map((type) => (
+                              <option key={type} value={type}>
+                                {defectLabels[type]}
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="number"
+                            min="1"
+                            value={defect.quantity}
+                            onChange={(event) =>
+                              syncDefectsToCounts(
+                                defects.map((entry, row) =>
+                                  row === index
+                                    ? {
+                                        ...entry,
+                                        quantity: Math.max(
+                                          0,
+                                          Number(event.target.value) || 0
+                                        ),
+                                      }
+                                    : entry
+                                )
+                              )
+                            }
+                            className="w-20 border border-[#D1D5DB] px-2 py-1 text-xs rounded-[4px] font-mono"
+                            aria-label="Jumlah cacat"
+                          />
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            className="h-8 rounded-[4px] text-xs text-[#B91C1C] border-[#DC2626]/30 hover:bg-[#FEF2F2]"
+                            onClick={() =>
+                              syncDefectsToCounts(
+                                defects.filter((_, row) => row !== index)
+                              )
+                            }
+                          >
+                            Hapus
+                          </Button>
+                        </div>
                       ))}
-                    </select>
-                    <select
-                      value={defect.type}
-                      onChange={(event) =>
-                        setDefects(
-                          defects.map((entry, row) =>
-                            row === index
-                              ? {
-                                  ...entry,
-                                  type: event.target.value as QcDefectType,
-                                }
-                              : entry
-                          )
-                        )
-                      }
-                      className="border border-[#D1D5DB] px-2 py-1 text-xs"
-                    >
-                      {QC_DEFECT_TYPES.map((type) => (
-                        <option key={type} value={type}>
-                          {defectLabels[type]}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      type="number"
-                      min="1"
-                      value={defect.quantity}
-                      onChange={(event) =>
-                        setDefects(
-                          defects.map((entry, row) =>
-                            row === index
-                              ? {
-                                  ...entry,
-                                  quantity: Number(event.target.value),
-                                }
-                              : entry
-                          )
-                        )
-                      }
-                      className="w-20 border border-[#D1D5DB] px-2 py-1 text-xs"
-                      aria-label="Jumlah cacat"
-                    />
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="h-8 rounded-[4px] text-xs text-[#B91C1C] border-[#DC2626]/30 hover:bg-[#FEF2F2]"
-                      onClick={() =>
-                        setDefects(defects.filter((_, row) => row !== index))
-                      }
-                    >
-                      Hapus
-                    </Button>
-                  </div>
-                ))}
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  className="rounded-[4px] text-xs font-semibold text-[#2862E0] border-[#2862E0]/30 hover:bg-[#EFF4FE]"
-                  onClick={() =>
-                    setDefects([
-                      ...defects,
-                      { size: sizes[0], type: "SEWING", quantity: 1 },
-                    ])
-                  }
-                >
-                  + Tambah rincian cacat
-                </Button>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="rounded-[4px] text-xs font-semibold text-[#2862E0] border-[#2862E0]/30 hover:bg-[#EFF4FE]"
+                        onClick={() =>
+                          syncDefectsToCounts([
+                            ...defects,
+                            { size: sizes[0], type: "SEWING", quantity: 1 },
+                          ])
+                        }
+                      >
+                        + Tambah rincian cacat
+                      </Button>
+                    </>
+                  );
+                })()}
               </fieldset>
               <label className="block text-xs font-medium text-[#374151]">
                 Hasil pemeriksaan
@@ -1299,6 +1562,124 @@ export function OrderQcClient({ order }: OrderQcClientProps) {
           <p className="mt-1 text-xs text-[#5B6475]">Order telah ditutup.</p>
         )}
       </section>
+
+      {/* Modal Laporkan Progres Retur oleh Industri */}
+      {returnMilestoneTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md rounded-[4px] border border-[#E5E7EB] bg-white p-6 space-y-4">
+            <div className="border-b border-[#E5E7EB] pb-3">
+              <h3 className="font-heading text-base font-semibold text-[#0E1422]">
+                Laporkan Progres Retur Barang Reject
+              </h3>
+              <p className="text-xs text-[#5B6475]">
+                {order.orderNumber} · {returnMilestoneTarget.stage}
+              </p>
+            </div>
+            <form onSubmit={handleSubmitReturnMilestone} className="space-y-3 text-xs">
+              <div>
+                <label className="block font-semibold text-[#0E1422] mb-1.5">
+                  Status Retur *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReturnStatusChoice("IN_PRODUCTION")}
+                    className={`rounded-[4px] border px-3 py-2 text-xs font-semibold transition-colors ${
+                      returnStatusChoice === "IN_PRODUCTION"
+                        ? "border-[#2862E0] bg-[#EFF4FE] text-[#1D4ED8]"
+                        : "border-[#E5E7EB] bg-white text-[#5B6475]"
+                    }`}
+                  >
+                    IN_PRODUCTION
+                    <span className="block font-normal text-[10px] mt-0.5">
+                      Sedang dikemas / dalam pengiriman retur
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReturnStatusChoice("QC")}
+                    className={`rounded-[4px] border px-3 py-2 text-xs font-semibold transition-colors ${
+                      returnStatusChoice === "QC"
+                        ? "border-[#15803D] bg-[#F0FDF4] text-[#15803D]"
+                        : "border-[#E5E7EB] bg-white text-[#5B6475]"
+                    }`}
+                  >
+                    COMPLETE
+                    <span className="block font-normal text-[10px] mt-0.5">
+                      Barang reject sudah dikirim ke UMKM
+                    </span>
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-[#0E1422] mb-1">
+                  URL Bukti / Resi Retur (Opsional)
+                </label>
+                <input
+                  type="url"
+                  value={returnUrl}
+                  onChange={(e) => setReturnUrl(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full h-9 rounded-[4px] border border-[#8B93A1] px-3"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-[#0E1422] mb-1">
+                  No. Resi / Catatan Retur
+                </label>
+                <textarea
+                  rows={3}
+                  value={returnNote}
+                  onChange={(e) => setReturnNote(e.target.value)}
+                  placeholder="Mis. 2 pcs ukuran S reject jahitan dikirim balik via JNE KRG12345."
+                  className="w-full rounded-[4px] border border-[#8B93A1] p-2.5"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E7EB] pt-3">
+                <div>
+                  {returnMilestoneTarget.status !== "PENDING" &&
+                    returnMilestoneTarget.status !== "RELEASED" && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={busyReturn}
+                        onClick={handleResetReturnMilestone}
+                        className="rounded-[4px] text-xs font-semibold text-[#B91C1C] border-[#DC2626]/30 hover:bg-[#FEF2F2]"
+                      >
+                        Batalkan Progres
+                      </Button>
+                    )}
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={busyReturn}
+                    onClick={() => setReturnMilestoneTarget(null)}
+                    className="rounded-[4px] text-xs"
+                  >
+                    Tutup
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={busyReturn}
+                    className="rounded-[4px] bg-[#2862E0] text-xs font-semibold text-white"
+                  >
+                    {busyReturn ? "Menyimpan..." : "Simpan Progres Retur"}
+                  </Button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </main>
   );
 }

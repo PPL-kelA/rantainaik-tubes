@@ -24,9 +24,32 @@ export default async function IndustriPenawaranPage() {
   const orgId = session.user.organizationId || "";
   const rows = orgId ? await listIndustryEvaluationQuotations(orgId) : [];
 
-  // Hitung harga satuan terendah per RFQ untuk skor evaluasi harga
+  // Hitung harga satuan terendah per RFQ serta daftar lot yang masih OPEN
   const lowestPriceByRfq = new Map<string, number>();
+  const openLotsByRfq: Record<
+    string,
+    Array<{
+      id: string;
+      rfqId: string;
+      rfqNumber: string;
+      rfqTitle: string;
+      name: string;
+      qtyTotal: number;
+    }>
+  > = {};
   for (const row of rows) {
+    if (row.rfq.allocationMode === "LOT" && !openLotsByRfq[row.rfqId]) {
+      openLotsByRfq[row.rfqId] = row.rfq.lots
+        .filter((l) => l.status === "OPEN")
+        .map((l) => ({
+          id: l.id,
+          rfqId: row.rfqId,
+          rfqNumber: row.rfq.rfqNumber,
+          rfqTitle: row.rfq.title,
+          name: l.name,
+          qtyTotal: l.qtyTotal,
+        }));
+    }
     const unitPrice = row.items[0] ? Number(row.items[0].unitPrice) : 0;
     if (unitPrice <= 0) continue;
     const prev = lowestPriceByRfq.get(row.rfqId);
@@ -131,6 +154,7 @@ export default async function IndustriPenawaranPage() {
   return (
     <QuotationEvaluationClient
       quotations={quotations}
+      openLotsByRfq={openLotsByRfq}
       companyName={session.user.organizationName || "Perusahaan Industri"}
     />
   );

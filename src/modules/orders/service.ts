@@ -9,7 +9,8 @@ import * as repo from "./repo";
 
 export async function createOrderFromWinners(
   rfqId: string,
-  actorId?: string | null
+  actorId?: string | null,
+  preferredQuotationId?: string
 ) {
   const rfq = await repo.findRfqAwardWinners(rfqId);
   if (!rfq) throw new Error("RFQ tidak ditemukan");
@@ -17,8 +18,12 @@ export async function createOrderFromWinners(
     throw new Error("RFQ belum memiliki penetapan pemenang");
   }
 
-  const existing = await repo.findOrderByRfq(rfqId);
-  if (existing) return existing;
+  // Hanya lewati pembuatan order pada mode TUNGGAL.
+  // Pada mode LOT (AWARDED_PARTIAL), lot baru yang baru ditetapkan pemenangnya tetap dibuatkan sub-order independen.
+  if (rfq.allocationMode === "TUNGGAL") {
+    const existing = await repo.findOrderByRfq(rfqId);
+    if (existing) return existing;
+  }
 
   const config = await loadPlatformConfig();
   const winners: Array<{
@@ -100,6 +105,7 @@ export async function createOrderFromWinners(
     rfqId,
     allocationMode: rfq.allocationMode,
     targetDeliveryAt: rfq.targetDeliveryDate,
+    preferredQuotationId,
     winners,
     milestones,
   });

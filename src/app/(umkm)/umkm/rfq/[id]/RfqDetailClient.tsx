@@ -101,6 +101,10 @@ export interface SerializedRfq {
     colorReference?: string;
     aqlStandard?: string;
   } | null;
+  releaseTerms?: {
+    stage1Percent: number;
+    stage2Percent: number;
+  } | null;
   deliveryLocation: string;
   quotationDeadline: string;
   targetDeliveryDate: string;
@@ -283,7 +287,11 @@ export function RfqDetailClient({
                 {rfq.rfqNumber}
               </span>
               <StatusBadge status={rfq.status}>
-                {rfq.status === "OPEN" ? "Dibuka untuk Penawaran" : rfq.status}
+                {rfq.status === "OPEN"
+                  ? "Dibuka untuk Penawaran"
+                  : rfq.status === "AWARDED_PARTIAL"
+                    ? `Awarded Partial · Tersisa ${rfq.lots.filter((l) => l.status === "OPEN").length} Lot Terbuka`
+                    : rfq.status}
               </StatusBadge>
               <span className="font-mono text-[11px] bg-[#F1F3F5] text-[#374151] px-2 py-0.5 rounded-[2px]">
                 Kategori {rfq.categoryType}
@@ -687,11 +695,31 @@ export function RfqDetailClient({
                   Pembeli wajib mendanai penuh (100%) ke escrow platform sebelum
                   produksi dimulai. Dana dirilis bertahap:{" "}
                   <strong className="text-[#0E1422]">
-                    30% saat bahan baku tiba di workshop
+                    {(() => {
+                      const rawS1 = rfq.releaseTerms?.stage1Percent;
+                      const s1 =
+                        rawS1 != null &&
+                        Number.isInteger(rawS1) &&
+                        rawS1 >= 10 &&
+                        rawS1 <= 70
+                          ? rawS1
+                          : 30;
+                      return `${s1}% saat bahan baku tiba di workshop`;
+                    })()}
                   </strong>{" "}
                   dan{" "}
                   <strong className="text-[#0E1422]">
-                    70% setelah QC akhir lolos
+                    {(() => {
+                      const rawS1 = rfq.releaseTerms?.stage1Percent;
+                      const s1 =
+                        rawS1 != null &&
+                        Number.isInteger(rawS1) &&
+                        rawS1 >= 10 &&
+                        rawS1 <= 70
+                          ? rawS1
+                          : 30;
+                      return `${100 - s1}% setelah QC akhir lolos`;
+                    })()}
                   </strong>
                   . Komisi platform 5% dipotong secara otomatis dari dana yang
                   dirilis.
@@ -1002,7 +1030,11 @@ export function RfqDetailClient({
                 Status Pengadaan:
               </span>
               <p className="font-heading text-lg font-semibold text-[#0E1422]">
-                {rfq.status === "OPEN" ? "Menerima Penawaran" : rfq.status}
+                {rfq.status === "OPEN"
+                  ? "Menerima Penawaran"
+                  : rfq.status === "AWARDED_PARTIAL"
+                    ? `Sisa ${rfq.lots.filter((l) => l.status === "OPEN").length} Lot Terbuka`
+                    : rfq.status}
               </p>
             </div>
 

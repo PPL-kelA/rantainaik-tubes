@@ -158,7 +158,7 @@ export async function cancelFailedLotInDb(input: {
       supplierOrgId: order.umkmOrgId,
       refundAmount: account.balance,
     };
-  });
+  }, { maxWait: 10000, timeout: 25000 });
 }
 
 export async function acceptPartialLotInDb(input: {
@@ -283,7 +283,7 @@ export async function acceptPartialLotInDb(input: {
       payout,
       supplierOrgId: order.umkmOrgId,
     };
-  });
+  }, { maxWait: 10000, timeout: 25000 });
 }
 
 export async function activateBackupLotInDb(input: {
@@ -407,7 +407,7 @@ export async function activateBackupLotInDb(input: {
       failedSupplierOrgId: order.umkmOrgId,
       replacementOrderId: replacement.id,
     };
-  });
+  }, { maxWait: 10000, timeout: 25000 });
 }
 
 export async function listBackupQuotationLots(rfqLotId: string) {

@@ -6,6 +6,7 @@ export type NotificationCategory =
   | "PENAWARAN"
   | "SAMPEL"
   | "ORDER"
+  | "MILESTONE"
   | "QC"
   | "ULASAN"
   | "TIKET"
@@ -53,6 +54,8 @@ export async function listNotificationsForUser(params: {
       disputes,
       qcRecords,
       bugReports,
+      milestones,
+      lotOffers,
     ] = await Promise.all([
       db.rfqInvitation.findMany({
         where: { umkmOrgId: organizationId },
@@ -149,6 +152,28 @@ export async function listNotificationsForUser(params: {
         where: { reporterOrgId: organizationId },
         orderBy: { updatedAt: "desc" },
         take: 10,
+      }),
+      db.orderMilestone.findMany({
+        where: {
+          order: { umkmOrgId: organizationId },
+          status: { not: "PENDING" },
+        },
+        include: {
+          order: {
+            select: {
+              id: true,
+              orderNumber: true,
+              rfq: { include: { industryOrg: { select: { name: true } } } },
+            },
+          },
+        },
+        orderBy: { updatedAt: "desc" },
+        take: 25,
+      }),
+      db.auditLog.findMany({
+        where: { entity: "RFQ_LOT", action: "OPEN_LOT_OFFERED" },
+        orderBy: { createdAt: "desc" },
+        take: 30,
       }),
     ]);
 
@@ -487,6 +512,85 @@ export async function listNotificationsForUser(params: {
         createdAt: br.updatedAt.toISOString(),
       });
     }
+
+    // 11. Log Progres Milestone
+    for (const ms of milestones) {
+      const isReturnStage =
+        ms.stage === "RETUR_DARI_INDUSTRI" || ms.stage === "RETUR_PERBAIKAN";
+      const displayStatus =
+        ms.status === "RELEASED"
+          ? "RELEASED"
+          : ms.status === "QC"
+            ? ms.stage === "SIAP_KIRIM" || ms.stage === "KIRIM_PERBAIKAN"
+              ? ms.evidenceNote?.includes("Sudah terkirim")
+                ? "COMPLETE"
+                : "READY"
+              : "COMPLETE"
+            : ms.status;
+      items.push({
+        id: `umkm-ms:${ms.id}:${ms.status}:${ms.updatedAt.toISOString()}`,
+        subject: `Milestone ${ms.stage} → ${displayStatus} (${ms.order.orderNumber})`,
+        sender: isReturnStage
+          ? ms.order.rfq.industryOrg.name
+          : "Sistem Produksi RantaiNaik",
+        recipient: recipientName,
+        category: "MILESTONE",
+        statusTag:
+          displayStatus === "COMPLETE" || displayStatus === "RELEASED"
+            ? "SUCCESS"
+            : displayStatus === "READY"
+              ? "ACTION"
+              : "INFO",
+        preview:
+          ms.evidenceNote ??
+          `Status tahap ${ms.stage} diperbarui menjadi ${displayStatus}.`,
+        body: `Status tahapan ${ms.stage} pada order ${ms.order.orderNumber} diperbarui menjadi ${displayStatus}.${ms.evidenceNote ? ` Keterangan: ${ms.evidenceNote}` : ""}`,
+        rows: [
+          { label: "Nomor PO", value: ms.order.orderNumber },
+          { label: "Tahapan", value: ms.stage },
+          { label: "Status", value: displayStatus },
+          ...(ms.evidenceNote
+            ? [{ label: "Keterangan / Resi", value: ms.evidenceNote }]
+            : []),
+        ],
+        actionLabel: "Buka Order & Dana Escrow",
+        actionHref: "/umkm/order",
+        createdAt: ms.updatedAt.toISOString(),
+      });
+    }
+
+    for (const lo of lotOffers) {
+      const d =
+        lo.details && typeof lo.details === "object"
+          ? (lo.details as Record<string, unknown>)
+          : null;
+      if (!d || d.umkmOrgId !== organizationId) continue;
+      const rfqNumber = String(d.rfqNumber ?? "");
+      const lotName = String(d.lotName ?? "");
+      const qtyTotal = Number(d.qtyTotal ?? 0);
+      const industryOrgName = String(d.industryOrgName ?? "Pembeli Industri");
+      const note = typeof d.note === "string" ? d.note : null;
+      items.push({
+        id: `lot-offer:${lo.id}`,
+        subject: `Tawaran Lot ${lotName} (${rfqNumber})`,
+        sender: industryOrgName,
+        recipient: recipientName,
+        category: "UNDANGAN",
+        statusTag: "ACTION",
+        preview:
+          note ??
+          `${industryOrgName} menawarkan Lot ${lotName} (${qtyTotal} pcs) pada ${rfqNumber}.`,
+        body: `${industryOrgName} merekomendasikan organisasi Anda untuk mengambil Lot ${lotName} (${qtyTotal.toLocaleString("id-ID")} pcs) yang masih terbuka pada pengadaan ${String(d.rfqTitle ?? rfqNumber)}.${note ? ` Catatan pembeli: "${note}"` : ""} Silakan buka formulir penawaran untuk mengonfirmasi harga, kapasitas, dan lead time Anda.`,
+        rows: [
+          { label: "Nomor RFQ", value: rfqNumber },
+          { label: "Lot Ditawarkan", value: `Lot ${lotName} (${qtyTotal} pcs)` },
+          { label: "Dari Pembeli", value: industryOrgName },
+        ],
+        actionLabel: `Ajukan Penawaran Lot ${lotName}`,
+        actionHref: `/umkm/rfq/${rfqNumber}/penawaran`,
+        createdAt: lo.createdAt.toISOString(),
+      });
+    }
   } else if (role === "INDUSTRY" && organizationId) {
     const [
       quotations,
@@ -498,6 +602,8 @@ export async function listNotificationsForUser(params: {
       qcRecords,
       addendums,
       bugReports,
+      milestones,
+      lotOffers,
     ] = await Promise.all([
       db.quotation.findMany({
         where: {
@@ -580,6 +686,28 @@ export async function listNotificationsForUser(params: {
         where: { reporterOrgId: organizationId },
         orderBy: { updatedAt: "desc" },
         take: 10,
+      }),
+      db.orderMilestone.findMany({
+        where: {
+          order: { rfq: { industryOrgId: organizationId } },
+          status: { not: "PENDING" },
+        },
+        include: {
+          order: {
+            select: {
+              id: true,
+              orderNumber: true,
+              umkmOrg: { select: { name: true } },
+            },
+          },
+        },
+        orderBy: { updatedAt: "desc" },
+        take: 25,
+      }),
+      db.auditLog.findMany({
+        where: { entity: "RFQ_LOT", action: "OPEN_LOT_OFFERED" },
+        orderBy: { createdAt: "desc" },
+        take: 30,
       }),
     ]);
 
@@ -814,6 +942,78 @@ export async function listNotificationsForUser(params: {
         actionLabel: "Buka Pusat Bantuan & Tiket",
         actionHref: "/industri/bantuan",
         createdAt: br.updatedAt.toISOString(),
+      });
+    }
+
+    for (const ms of milestones) {
+      const isReturnStage =
+        ms.stage === "RETUR_DARI_INDUSTRI" || ms.stage === "RETUR_PERBAIKAN";
+      const displayStatus =
+        ms.status === "RELEASED"
+          ? "RELEASED"
+          : ms.status === "QC"
+            ? ms.stage === "SIAP_KIRIM" || ms.stage === "KIRIM_PERBAIKAN"
+              ? ms.evidenceNote?.includes("Sudah terkirim")
+                ? "COMPLETE"
+                : "READY"
+              : "COMPLETE"
+            : ms.status;
+      items.push({
+        id: `ind-ms:${ms.id}:${ms.status}:${ms.updatedAt.toISOString()}`,
+        subject: `Milestone ${ms.stage} → ${displayStatus} (${ms.order.orderNumber})`,
+        sender: isReturnStage ? "Sistem Retur RantaiNaik" : ms.order.umkmOrg.name,
+        recipient: recipientName,
+        category: "MILESTONE",
+        statusTag:
+          displayStatus === "COMPLETE" || displayStatus === "RELEASED"
+            ? "SUCCESS"
+            : displayStatus === "READY"
+              ? "ACTION"
+              : "INFO",
+        preview:
+          ms.evidenceNote ??
+          `Status tahap ${ms.stage} diperbarui menjadi ${displayStatus}.`,
+        body: `Status tahapan ${ms.stage} pada order ${ms.order.orderNumber} diperbarui menjadi ${displayStatus}.${ms.evidenceNote ? ` Keterangan: ${ms.evidenceNote}` : ""}`,
+        rows: [
+          { label: "Nomor PO", value: ms.order.orderNumber },
+          { label: "Tahapan", value: ms.stage },
+          { label: "Status", value: displayStatus },
+          ...(ms.evidenceNote
+            ? [{ label: "Keterangan / Resi", value: ms.evidenceNote }]
+            : []),
+        ],
+        actionLabel: "Buka Rincian PO",
+        actionHref: `/industri/order/${ms.order.id}`,
+        createdAt: ms.updatedAt.toISOString(),
+      });
+    }
+
+    for (const lo of lotOffers) {
+      const d =
+        lo.details && typeof lo.details === "object"
+          ? (lo.details as Record<string, unknown>)
+          : null;
+      if (!d || d.industryOrgId !== organizationId) continue;
+      const rfqNumber = String(d.rfqNumber ?? "");
+      const lotName = String(d.lotName ?? "");
+      const umkmOrgName = String(d.umkmOrgName ?? "Mitra UMKM");
+      items.push({
+        id: `ind-lot-offer:${lo.id}`,
+        subject: `Tawaran Lot ${lotName} Terkirim ke ${umkmOrgName} (${rfqNumber})`,
+        sender: "Sistem RantaiNaik",
+        recipient: recipientName,
+        category: "UNDANGAN",
+        statusTag: "INFO",
+        preview: `Rekomendasi Lot ${lotName} telah dikirim ke ${umkmOrgName}.`,
+        body: `Anda telah mengirimkan tawaran resmi untuk mengerjakan Lot ${lotName} (${Number(d.qtyTotal ?? 0).toLocaleString("id-ID")} pcs) pada ${rfqNumber} kepada ${umkmOrgName}.`,
+        rows: [
+          { label: "Nomor RFQ", value: rfqNumber },
+          { label: "Lot", value: `Lot ${lotName}` },
+          { label: "Mitra Tujuan", value: umkmOrgName },
+        ],
+        actionLabel: "Buka Evaluasi Penawaran",
+        actionHref: `/industri/penawaran?rfq=${rfqNumber}`,
+        createdAt: lo.createdAt.toISOString(),
       });
     }
   } else if (role === "ADMIN") {

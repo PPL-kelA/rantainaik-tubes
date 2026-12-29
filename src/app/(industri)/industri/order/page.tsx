@@ -2,6 +2,8 @@ import { auth } from "@/lib/auth";
 import { requireRole } from "@/modules/auth/rules";
 import { redirect } from "next/navigation";
 import { listIndustryOrders } from "@/modules/orders/repo";
+import { getReleaseTermPercents } from "@/modules/orders/rules";
+import { loadPlatformConfig } from "@/modules/admin/service";
 import { OrderEscrowClient, OrderEscrowItem } from "./OrderEscrowClient";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +22,11 @@ export default async function IndustriOrderEscrowPage() {
   }
 
   const orgId = session.user.organizationId || "";
-  const dbOrders = orgId ? await listIndustryOrders(orgId) : [];
+  const [dbOrders, config] = await Promise.all([
+    orgId ? listIndustryOrders(orgId) : Promise.resolve([]),
+    loadPlatformConfig(),
+  ]);
+  const commissionPercent = config.params.commissionPercent;
   const orders: OrderEscrowItem[] = dbOrders.map((order) => {
     const first = order.milestones.find((item) => item.stage === "BAHAN_TIBA");
     const last = order.milestones.find((item) => item.stage === "SIAP_KIRIM");
@@ -41,6 +47,15 @@ export default async function IndustriOrderEscrowPage() {
               ? "IN_PRODUCTION"
               : "AWAITING_FUNDING";
     const total = Number(order.totalAmount);
+    const { stage1Percent, stage2Percent } = getReleaseTermPercents(
+      order.rfq.releaseTerms
+    );
+    const stage1Amount = Math.floor((total * stage1Percent) / 100);
+    const stage2Amount = total - stage1Amount;
+    const platformCommission = Math.floor((total * commissionPercent) / 100);
+    const quantityPcs =
+      order.rfqLot?.qtyTotal ??
+      order.rfq.items.reduce((s, it) => s + (it.totalQuantity || 0), 0);
     return {
       id: order.id,
       orderNumber: order.orderNumber,
@@ -54,20 +69,23 @@ export default async function IndustriOrderEscrowPage() {
         isVerified: order.umkmOrg.verificationStatus === "VERIFIED",
       },
       totalAmount: total,
-      stage1Amount: 0,
-      stage2Amount: total,
-      platformCommission: 0,
+      stage1Percent,
+      stage2Percent,
+      commissionPercent,
+      stage1Amount,
+      stage2Amount,
+      platformCommission,
       escrowStatus: order.escrowStatus as OrderEscrowItem["escrowStatus"],
       orderStatus: status,
       milestones: {
         stage1Name: "Bahan Baku Tiba & Dikonfirmasi",
-        stage1Done: first?.status === "RELEASED" || Boolean(first?.completedAt),
+        stage1Done: first?.status === "RELEASED",
         stage1Date: first?.completedAt?.toISOString() ?? null,
         stage2Name: "Lolos QC & Pengiriman Selesai",
-        stage2Done: last?.status === "RELEASED" || Boolean(last?.completedAt),
+        stage2Done: order.status === "COMPLETED",
         stage2Date: last?.completedAt?.toISOString() ?? null,
       },
-      quantityPcs: 0,
+      quantityPcs,
       targetDeliveryDate: order.targetDeliveryAt.toISOString(),
       createdAt: order.createdAt.toISOString(),
     };

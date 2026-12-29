@@ -355,43 +355,49 @@ export function HelpCenterClient({
 
   return (
     <div className="bg-white border border-[#E5E7EB] divide-y divide-[#E5E7EB]">
-      <PageHeader
-        category={
-          isAdmin
-            ? "Kelola Pusat Bantuan & Bug Tracker"
-            : viewerRole === "UMKM"
-              ? "Pusat Bantuan Mitra UMKM"
-              : "Pusat Bantuan Pembeli Industri"
-        }
-        title={
-          isAdmin
-            ? "Manajemen FAQ, Aturan & Tiket Bug"
-            : "FAQ, Aturan Sistem & Panduan Penggunaan"
-        }
-        description={
-          isAdmin
-            ? "Edit seluruh panduan tata cara, rincian aturan bisnis, skenario What-If, dan tangani tiket laporan bug dari UMKM maupun Industri."
-            : "Pelajari tata cara setiap fitur sesuai tombol sebenarnya, hasil yang diharapkan, penanganan kondisi What-If, atau kirim tiket laporan bug ke Admin."
-        }
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            {isAdmin && activeTab === "FAQ" && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={openCreateEditor}
-                className="rounded-[4px] bg-[#2862E0] text-xs font-semibold text-white hover:bg-[#2858B8]"
+      <div className="p-6 sm:p-8 bg-white">
+        <PageHeader
+          className="border-b-0 pb-0"
+          category={
+            isAdmin
+              ? "Kelola Pusat Bantuan & Bug Tracker"
+              : viewerRole === "UMKM"
+                ? "Pusat Bantuan Mitra UMKM"
+                : "Pusat Bantuan Pembeli Industri"
+          }
+          title={
+            isAdmin
+              ? "Manajemen FAQ, Aturan & Tiket Bug"
+              : "FAQ, Aturan Sistem & Panduan Penggunaan"
+          }
+          description={
+            isAdmin
+              ? "Edit seluruh panduan tata cara, rincian aturan bisnis, skenario What-If, dan tangani tiket laporan bug dari UMKM maupun Industri."
+              : "Pelajari tata cara setiap fitur sesuai tombol sebenarnya, hasil yang diharapkan, penanganan kondisi What-If, atau kirim tiket laporan bug ke Admin."
+          }
+          actions={
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {isAdmin && activeTab === "FAQ" && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={openCreateEditor}
+                  className="rounded-[4px] bg-[#2862E0] text-xs font-semibold text-white hover:bg-[#2858B8]"
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" />
+                  Tambah Aturan / FAQ
+                </Button>
+              )}
+              <StatusBadge
+                variant="info"
+                className="font-mono text-xs px-2.5 py-1 rounded-[2px] whitespace-nowrap"
               >
-                <Plus className="h-3.5 w-3.5 mr-1" />
-                Tambah Aturan / FAQ
-              </Button>
-            )}
-            <StatusBadge variant="info" className="font-mono text-xs">
-              {entries.length} Aturan & Panduan
-            </StatusBadge>
-          </div>
-        }
-      />
+                {entries.length} Aturan & Panduan
+              </StatusBadge>
+            </div>
+          }
+        />
+      </div>
 
       {notice && (
         <div

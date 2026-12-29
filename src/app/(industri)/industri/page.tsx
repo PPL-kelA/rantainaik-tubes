@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { listRfqs } from "@/modules/rfq/repo";
 import { listIndustryOrders } from "@/modules/orders/repo";
+import { getReleaseTermPercents } from "@/modules/orders/rules";
 import { Button, PageHeader, SearchBar, StatusBadge } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
@@ -366,6 +367,13 @@ export default async function IndustriDashboardPage({
               {escrowOrders.map((order) => {
                 const balance = Number(order.escrowAccount?.balance ?? 0);
                 const contractTotal = Number(order.totalAmount ?? 0);
+                const { stage1Percent, stage2Percent } = getReleaseTermPercents(
+                  order.rfq.releaseTerms
+                );
+                const stage1Nominal = Math.floor(
+                  (contractTotal * stage1Percent) / 100
+                );
+                const stage2Nominal = contractTotal - stage1Nominal;
                 return (
                   <div
                     key={order.id}
@@ -380,15 +388,15 @@ export default async function IndustriDashboardPage({
                       </span>
                     </div>
                     <div className="flex justify-between border-b border-[#E5E7EB] pb-2 text-[#5B6475]">
-                      <span>Tahap 1 (Bahan Tiba 30%):</span>
+                      <span>Tahap 1 (Bahan Tiba {stage1Percent}%):</span>
                       <span className="font-mono font-semibold tabular-nums text-[#0E1422]">
-                        Rp{Math.round(contractTotal * 0.3).toLocaleString("id-ID")}
+                        Rp{stage1Nominal.toLocaleString("id-ID")}
                       </span>
                     </div>
                     <div className="flex justify-between text-[#5B6475]">
-                      <span>Tahap 2 (Lolos QC 70%):</span>
+                      <span>Tahap 2 (Lolos QC {stage2Percent}%):</span>
                       <span className="font-mono font-semibold tabular-nums text-[#0E1422]">
-                        Rp{Math.round(contractTotal * 0.7).toLocaleString("id-ID")}
+                        Rp{stage2Nominal.toLocaleString("id-ID")}
                       </span>
                     </div>
                   </div>

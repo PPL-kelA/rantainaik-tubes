@@ -30,11 +30,11 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
     ruleDetail:
       "Aturan BR-01 memastikan seluruh pelaku pengadaan telah melalui kurasi dokumen legalitas (NIB, NPWP, Izin Usaha, Foto Bengkel/Kantor) oleh Admin Platform sebelum melakukan komitmen finansial maupun tender resmi.",
     steps: [
+      "Daftar akun baru di /register (pilih peran UMKM/Industri, isi kata sandi min. 8 karakter kombinasi huruf & angka, lalu centang persetujuan syarat & ketentuan / agreeTerms).",
       "UMKM membuka menu Profil & Portofolio (/umkm/profil), Industri membuka menu Profil & Legalitas (/industri/profil).",
-      "Lengkapi identitas perusahaan, alamat operasional, dan kontak PIC.",
+      "Lengkapi identitas perusahaan, alamat operasional, dan kontak PIC (untuk UMKM gunakan tombol 'Edit Info Usaha' untuk mengisi tahun berdiri, jumlah penjahit, dan shift harian).",
       "Unggah berkas wajib (NIB, NPWP, serta dokumen pendukung) sesuai format yang diminta.",
-      "Tunggu peninjauan Admin di menu Verifikasi Akun & Dokumen (/admin/verifikasi).",
-      "Setelah Admin menekan ACC Verifikasi Akun, status akun berubah menjadi VERIFIED.",
+      "Admin meninjau tiap dokumen satu per satu di /admin/verifikasi (status pratinjau kiri langsung tersinkronisasi per dokumen) lalu menyetujui akun menjadi VERIFIED.",
     ],
     expectedResult:
       "Badge akun di sidebar menampilkan ✓ Verified, banner kuning PENDING hilang, tombol 'Kirim Penawaran' (UMKM) dan 'Buat RFQ Baru' (Industri) menjadi aktif.",
@@ -137,14 +137,32 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
     ruleDetail:
       "Pada mode LOT (BR-13), spesifikasi dan standar acuan sama untuk seluruh lot, tetapi tiap lot memiliki kuantitas dan sub-order independen. Kegagalan satu lot tidak memengaruhi escrow atau status lot lainnya.",
     steps: [
-      "Industri memilih Mode Alokasi 'LOT' saat membuat RFQ di /industri/rfq/baru dan membagi ukuran ke 2–4 lot.",
-      "UMKM membuka form penawaran (/umkm/rfq/[nomor]/penawaran) dan mencentang lot yang ingin ditawar (tidak melebihi batas maxLotsPerUmkm).",
-      "Industri membuka /industri/penawaran, meninjau tiap penawaran, lalu menetapkan pemenang lot (WON) atau cadangan (BACKUP).",
-      "Setelah minimal 1 lot berstatus WON, Industri klik tombol hijau 'Terbitkan PO & Order'.",
+      "Industri memilih Mode Alokasi 'LOT' saat membuat RFQ di /industri/rfq/baru, tentukan ukuran (mendukung preset 'All Size (Non-Pakaian)' atau ukuran kustom), lalu bagi seluruh item ke 2–4 lot (Bagi rata / Bagi sesuai proporsi).",
+      "UMKM membuka form penawaran (/umkm/rfq/[nomor]/penawaran) dan mencentang lot yang masih OPEN (lot yang sudah WON otomatis dikunci 'Sudah Ditetapkan').",
+      "Selama masih ada lot berstatus OPEN, RFQ berstatus AWARDED_PARTIAL tetap tampil di katalog /umkm/rfq dengan badge sisa lot terbuka.",
+      "Di /industri/penawaran, Industri dapat menetapkan pemenang per lot (WON), menggunakan tombol 'Tawarkan ke Lot Terbuka' untuk merekomendasikan UMKM yang kalah ke lot lain (+ notifikasi UNDANGAN), atau memakai fitur 'Pecah Lot' untuk membagi lot OPEN menjadi 2 sub-lot independen (mis. B1 & B2).",
+      "Setelah lot berstatus WON, klik tombol hijau 'Terbitkan PO & Order' pada kartu pemenang — setiap lot menghasilkan PO, escrow, dan QC independen.",
     ],
     expectedResult:
-      "Sub-order terpisah terbentuk untuk tiap lot pemenang, dan tombol pada kartu penawaran berubah menjadi 'Lihat Rincian PO →'.",
+      "Sub-order terpisah terbentuk untuk tiap lot pemenang (berada dalam 1 grup Order Induk), dan tombol pada masing-masing kartu penawaran berubah menjadi 'Lihat Rincian PO →' ke orderId miliknya sendiri.",
     whatIfs: [
+      {
+        condition: "Lot A sudah punya pemenang, apakah Lot B masih bisa ditawar UMKM lain?",
+        cause: "Ya — selama masih ada lot OPEN, RFQ berstatus AWARDED_PARTIAL dan tetap muncul di /umkm/rfq.",
+        steps: [
+          "Buka /umkm/rfq dan cari RFQ berbadge 'Awarded Partial · Sisa X/Y Lot'.",
+          "Lot yang sudah WON otomatis terkunci; centang dan tawar lot yang masih OPEN.",
+        ],
+      },
+      {
+        condition: "Tidak ada 1 UMKM yang sanggup mengerjakan penuh satu lot yang tersisa",
+        cause: "Kapasitas lot terlalu besar bagi satu mitra.",
+        steps: [
+          "Di /industri/penawaran, lihat strip 'Lot Masih Terbuka' di atas daftar evaluasi.",
+          "Klik tombol 'Pecah Lot' → tentukan nama sub-lot (mis. B1 & B2) dan proporsi pembagian → klik 'Ya, Pecah Lot'.",
+          "Setiap sub-lot baru berstatus OPEN dan nantinya memiliki PO serta escrow independen.",
+        ],
+      },
       {
         condition: "Tidak bisa memilih lebih dari 1 lot saat menawar",
         cause: "RFQ disetel oleh pembeli dengan batas maxLotsPerUmkm = 1.",
@@ -347,21 +365,22 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
   },
   {
     ruleCode: "7.4.6",
-    title: "Penetapan Pemenang & Penerbitan PO / Order",
+    title: "Penetapan Pemenang, Penerbitan PO per Lot & Negosiasi RFQ Undangan",
     category: "Order & Escrow",
     roleScope: "INDUSTRY",
     summary:
-      "Setelah pemenang dipilih (mode Tunggal atau minimal 1 lot pada mode LOT), Industri wajib menerbitkan PO & Order untuk memulai escrow.",
+      "Setelah pemenang dipilih (mode Tunggal atau tiap lot pada mode LOT), Industri menerbitkan PO & Order independen per pemenang.",
     ruleDetail:
-      "Setelah penawaran diterima (ACCEPTED), PO dibuat dengan snapshot harga & syarat kontrak yang tidak berubah. Bila PO sudah diterbitkan, tombol berubah menjadi 'Lihat Rincian PO →' agar tidak terjadi duplikasi PO.",
+      "Setelah penawaran diterima (ACCEPTED), PO dibuat dengan snapshot harga, termin rilis escrow kustom, dan syarat kontrak yang tidak berubah. Pada mode LOT (AWARDED_PARTIAL), setiap lot pemenang baru dibuatkan PO terpisah dalam satu OrderGroup. Bila ada negosiasi bahan/qty di luar spesifikasi awal, Industri dapat membuat RFQ Undangan kloning otomatis dari tombol 'Buat RFQ Undangan (Negosiasi) →'.",
     steps: [
       "Industri membuka /industri/penawaran (atau dari detail RFQ klik 'Pilih Pemenang Tender').",
       "Pada mode Tunggal klik 'Terima & Tetapkan Pemenang'; pada mode LOT klik 'Tetapkan Pemenang Lot'.",
-      "Klik tombol hijau 'Terbitkan PO & Order'.",
-      "Setelah sukses, klik tombol 'Lihat Rincian PO →' untuk membuka halaman /industri/order/[id].",
+      "Klik tombol hijau 'Terbitkan PO & Order' pada kartu penawaran pemenang.",
+      "Setelah sukses, klik tombol 'Lihat Rincian PO →' untuk membuka PO milik lot/penawaran tersebut (/industri/order/[id]).",
+      "Jika perlu negosiasi ulang spesifikasi/bahan dengan mitra tertentu, klik 'Buat RFQ Undangan (Negosiasi) →' agar seluruh field RFQ terisi otomatis sebagai draf undangan.",
     ],
     expectedResult:
-      "PO baru muncul di /industri/order dan /umkm/order dengan status AWAITING_FUNDING.",
+      "PO baru muncul terpisah di /industri/order dan /umkm/order dengan status AWAITING_FUNDING (tidak menimpa PO lot sebelumnya).",
     whatIfs: [
       {
         condition: "Tombol 'Terbitkan PO & Order' masih muncul padahal PO sudah dibuat",
@@ -379,23 +398,42 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
   },
   {
     ruleCode: "BR-09",
-    title: "Pendanaan Escrow 100%, Rekening Pencairan & Rilis Bertahap (30% / 70%)",
+    title: "Pendanaan Escrow 100%, Termin Kustom, Kunci Tahap Produksi & Reset Progres",
     category: "Order & Escrow",
     roleScope: "BOTH",
     summary:
-      "Seluruh pembayaran wajib melalui simulasi escrow platform: didanai 100% di awal, rilis tahap 1 (30%) saat bahan tiba, dan tahap 2 (70%) saat lolos QC.",
+      "Seluruh pembayaran wajib melalui escrow platform: didanai 100% di awal, dirilis sesuai termin kustom RFQ (default 30%/70%) pada tahap bahan tiba dan lolos QC.",
     ruleDetail:
-      "Ledger escrow bersifat append-only dan idempoten dengan invarian: Dana Masuk = Pencairan + Biaya Platform (komisi) + Refund + Saldo Tertahan. Pembayaran di luar platform tidak dilindungi escrow (BR-09). Rekening pencairan UMKM terkunci setelah disimpan dan hanya bisa diubah lewat tombol 'Edit Rekening'.",
+      "Ledger escrow bersifat append-only dan idempoten dengan invarian: Dana Masuk = Pencairan + Biaya Platform (komisi) + Refund + Saldo Tertahan (BR-09). Termin rilis tahap 1 & tahap 2 mengikuti konfigurasi tiap RFQ (mis. 20:80, 30:70, 40:60, atau 50:50). Tahap produksi 2–5 terkunci hingga Industri mengonfirmasi bahan tiba & merilis dana tahap 1. Setiap milestone yang belum berstatus RELEASED dapat direset lewat tombol 'Batalkan Progres' di dalam modal progres.",
     steps: [
       "Industri membuka detail PO (/industri/order/[id]) → klik 'Danai Escrow 100%' → konfirmasi di modal.",
       "UMKM membuka 'Order & Dana Escrow' (/umkm/order) → isi Bank, No. Rekening, Atas Nama → klik 'Simpan Rekening'.",
-      "UMKM melaporkan milestone 'BAHAN_TIBA' dengan klik 'Laporkan Progres'.",
-      "Industri klik 'Konfirmasi Bahan Tiba & Rilis 30%' → komisi platform dipotong otomatis dan sisa 70% tetap tertahan.",
+      "UMKM melaporkan milestone '1. BAHAN_TIBA' (default COMPLETE hijau) beserta catatan/bukti.",
+      "Industri klik 'Konfirmasi Bahan Tiba & Rilis XX%' (sesuai termin RFQ) → komisi platform dipotong otomatis dan sisa termin tahap 2 tetap tertahan.",
+      "Setelah dana tahap 1 dirilis, milestone 2–5 (START_CUTTING s.d. SIAP_KIRIM) terbuka untuk dilaporkan UMKM; bila salah input, gunakan tombol 'Batalkan Progres' di dalam modal milestone.",
       "Admin dapat memverifikasi keseimbangan seluruh mutasi di /admin/ledger.",
     ],
     expectedResult:
-      "Status order berubah AWAITING_FUNDING → CONFIRMED → MATERIAL_READY, milestone 1. BAHAN_TIBA disorot hijau (RELEASED), dan /admin/ledger berstatus 'REKONSILIASI SEIMBANG'.",
+      "Status order berubah AWAITING_FUNDING → CONFIRMED → MATERIAL_READY, milestone 1. BAHAN_TIBA disorot hijau (RELEASED), setiap update memicu notifikasi kategori MILESTONE, dan /admin/ledger berstatus 'REKONSILIASI SEIMBANG'.",
     whatIfs: [
+      {
+        condition: "Milestone 2–5 tertulis 'Menunggu rilis dana tahap 1' di /umkm/order",
+        cause: "Industri belum mengonfirmasi bahan tiba dan merilis dana tahap 1.",
+        steps: [
+          "Pastikan UMKM sudah melaporkan milestone 1. BAHAN_TIBA sebagai COMPLETE.",
+          "Minta Industri membuka /industri/order/[id] lalu klik 'Konfirmasi Bahan Tiba & Rilis XX%'.",
+          "Setelah dana tahap 1 dirilis, tombol 'Laporkan Progres' tahap 2–5 otomatis aktif.",
+        ],
+      },
+      {
+        condition: "Salah melaporkan progres atau catatan pada suatu milestone",
+        cause: "Kesalahan input sebelum dana tahap terkait dirilis.",
+        steps: [
+          "Buka kembali modal 'Laporkan Progres' (atau 'Laporkan Progres Retur' untuk Industri).",
+          "Klik tombol merah 'Batalkan Progres' di pojok kiri bawah modal.",
+          "Milestone otomatis kembali ke status PENDING dengan catatan & bukti kosong.",
+        ],
+      },
       {
         condition: "Input rekening pencairan tidak bisa diketik di /umkm/order",
         cause: "Data rekening sudah tersimpan dan sengaja dikunci untuk keamanan.",
@@ -420,21 +458,22 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
   },
   {
     ruleCode: "T15",
-    title: "Pengiriman Barang, Pemeriksaan QC & Rework",
+    title: "Pengiriman Barang, QC Auto-Kalkulasi & Alur Retur/Rework 3 Langkah",
     category: "QC & Rework",
     roleScope: "BOTH",
     summary:
-      "UMKM menandai pesanan dikirim (SHIPPED), Industri mengonfirmasi penerimaan barang, lalu mengisi QC per ukuran tanpa melebihi kuantitas dipesan.",
+      "UMKM menandai pesanan siap/dikirim, Industri mengisi QC (otomatis menghitung Diterima/Reject dari rincian cacat), dan bila ada reject berjalan alur retur/rework 3 langkah sambil menahan escrow tahap 2.",
     ruleDetail:
-      "Jumlah Diterima + Reject pada setiap ukuran tidak boleh melebihi jumlah Dipesan. Jika hasil QC 'Lolos' (PASSED), dana tahap 2 (70%) otomatis dirilis dikurangi komisi dan order menjadi COMPLETED. Jika gagal, Industri dapat meminta rework dengan tenggat baru atau membuka sengketa.",
+      "Jumlah Diterima + Reject tiap ukuran tidak boleh melebihi jumlah Dipesan. Penambahan 'Rincian cacat' otomatis mengurangi Diterima, mengakumulasi Reject, dan memindahkan hasil ke 'Lolos dengan catatan'. Sesuai Opsi A, bila hasil FAILED atau PASSED_WITH_NOTES dengan unit reject > 0, dana tahap 2 tetap ditahan dan muncul 3 milestone dinamis: 6. RETUR_DARI_INDUSTRI (diperbarui Industri), 7. PROSES_REWORK_UMKM (UMKM), dan 8. KIRIM_PERBAIKAN (UMKM).",
     steps: [
-      "UMKM di /umkm/order klik tombol biru 'Tandai Sudah Dikirim' → isi no. resi (opsional) → 'Ya, Tandai Dikirim'.",
+      "UMKM melaporkan milestone 5. SIAP_KIRIM ('READY' kuning), lalu klik tombol biru 'Tandai Sudah Dikirim' → isi no. resi (opsional) → badge berubah menjadi 'COMPLETE' hijau beserta no. resi.",
       "Industri membuka detail PO (/industri/order/[id]) → klik 'Konfirmasi barang diterima'.",
-      "Periksa tabel ukuran (kolom Dipesan sudah terisi default ke Diterima, Reject = 0). Ubah angka bila ada reject, dan klik '+ Tambah rincian cacat' bila perlu.",
-      "Pilih hasil pemeriksaan (Lolos / Lolos dengan catatan / Gagal), tulis catatan, unggah foto bukti opsional → klik 'Simpan hasil QC'.",
+      "Periksa tabel ukuran; bila ada cacat klik '+ Tambah rincian cacat' (kolom Diterima & Reject terhitung otomatis) → pilih hasil pemeriksaan → klik 'Simpan hasil QC'.",
+      "Jika ada unit reject/gagal: (a) Industri melaporkan '6. RETUR_DARI_INDUSTRI' lewat tombol 'Laporkan Progres Retur'; (b) UMKM melaporkan '7. PROSES_REWORK_UMKM' (IN_PRODUCTION → COMPLETE); (c) UMKM melaporkan '8. KIRIM_PERBAIKAN' (READY kuning) lalu klik 'Tandai Perbaikan / Rework Sudah Dikirim'.",
+      "Industri melakukan QC ulang hingga lolos (PASSED) untuk merilis sisa dana tahap 2 dan menyelesaikan order.",
     ],
     expectedResult:
-      "Log QC tampil rapi dalam tabel ukuran + total. Bila PASSED, status menjadi COMPLETED / RELEASED, saldo escrow Rp0, dan notifikasi QC + order terkirim ke kedua pihak.",
+      "Log QC tampil rapi dalam tabel ukuran + total, setiap progres mengirim notifikasi MILESTONE ke kedua pihak. Saat QC ulang PASSED, status menjadi COMPLETED / RELEASED dan saldo escrow Rp0.",
     whatIfs: [
       {
         condition: "Kotak 'Penerimaan dan QC' belum menampilkan form input",
@@ -481,6 +520,14 @@ export const DEFAULT_HELP_ENTRIES: DefaultHelpEntry[] = [
         steps: [
           "Periksa angka saldo tertahan pada detail PO atau teks bantuan di bawah kolom nominal.",
           "Isi nominal tidak melebihi saldo tersebut (atau pilih 'Refund penuh' agar terisi otomatis).",
+        ],
+      },
+      {
+        condition: "Order COMPLETED / saldo escrow Rp0 tidak muncul di dropdown sengketa",
+        cause: "Sesuai kebijakan keamanan escrow, sengketa hanya dapat dibuka pada order yang masih memiliki saldo escrow tertahan (> Rp0) dan belum RELEASED.",
+        steps: [
+          "Periksa status escrow pada rincian PO — bila sudah RELEASED dan saldo Rp0, transaksi telah selesai penuh.",
+          "Bila terjadi kendala pasca-order selesai, gunakan kotak Laporan Bug atau ulasan dua arah (BR-04) untuk dokumentasi.",
         ],
       },
       {

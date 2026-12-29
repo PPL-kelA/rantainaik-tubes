@@ -134,7 +134,7 @@ export async function fundEscrowInDb(input: {
       where: { id: order.escrowAccount.id },
       include: { entries: true, funding: true },
     });
-  });
+  }, { maxWait: 10000, timeout: 25000 });
 }
 
 export async function getPayoutAccount(organizationId: string) {
@@ -150,6 +150,7 @@ export async function releaseStageOneInDb(input: {
     const order = await tx.order.findUnique({
       where: { id: input.orderId },
       include: {
+        rfq: { select: { releaseTerms: true } },
         escrowAccount: true,
         milestones: { orderBy: { sequence: "asc" } },
       },
@@ -166,9 +167,34 @@ export async function releaseStageOneInDb(input: {
       );
     }
 
-    const stage1Gross = (order.totalAmount * BigInt(30)) / BigInt(100);
+    const materialMilestone = order.milestones.find(
+      (m) => m.stage === "BAHAN_TIBA"
+    );
+    if (
+      materialMilestone &&
+      materialMilestone.status === "PENDING" &&
+      !materialMilestone.completedAt
+    ) {
+      throw new Error(
+        "Mitra UMKM belum melaporkan progres pada milestone BAHAN_TIBA."
+      );
+    }
+
+    const rawTerms =
+      order.rfq?.releaseTerms && typeof order.rfq.releaseTerms === "object"
+        ? (order.rfq.releaseTerms as Record<string, unknown>)
+        : null;
+    const rawStage1 = Number(rawTerms?.stage1Percent);
+    const stage1Percent =
+      Number.isInteger(rawStage1) && rawStage1 >= 10 && rawStage1 <= 70
+        ? rawStage1
+        : 30;
+    const stage1Gross =
+      (order.totalAmount * BigInt(stage1Percent)) / BigInt(100);
     if (stage1Gross <= BigInt(0) || order.escrowAccount.balance < stage1Gross) {
-      throw new Error("Saldo escrow tidak mencukupi untuk rilis tahap 1 (30%)");
+      throw new Error(
+        `Saldo escrow tidak mencukupi untuk rilis tahap 1 (${stage1Percent}%)`
+      );
     }
 
     const commission =
@@ -232,12 +258,13 @@ export async function releaseStageOneInDb(input: {
     }
 
     return {
+      stage1Percent,
       grossAmount: stage1Gross,
       commission,
       payout,
       remainingBalance: balanceAfter,
     };
-  });
+  }, { maxWait: 10000, timeout: 25000 });
 }
 
 export async function upsertPayoutAccount(

@@ -23,6 +23,11 @@ export async function getUmkmFullProfile(organizationId: string) {
     portfolio,
     certifications,
     documents,
+    completedOrdersCount,
+    onTimeOrders,
+    reviews,
+    payoutAccount,
+    latestReadiness,
   ] = await Promise.all([
     db.organization.findUnique({
       where: { id: organizationId },
@@ -34,6 +39,33 @@ export async function getUmkmFullProfile(organizationId: string) {
     db.document.findMany({
       where: { organizationId },
       select: { id: true, type: true, status: true, validUntil: true },
+    }),
+    db.order.count({
+      where: { umkmOrgId: organizationId, status: "COMPLETED" },
+    }),
+    db.order.findMany({
+      where: { umkmOrgId: organizationId, onTimeDelivery: { not: null } },
+      select: { onTimeDelivery: true },
+    }),
+    db.review.findMany({
+      where: { revieweeOrgId: organizationId },
+      select: { rating: true, comment: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    db.payoutAccount.findFirst({
+      where: { organizationId },
+      orderBy: { updatedAt: "desc" },
+      select: {
+        bank: true,
+        accountNumber: true,
+        ownerName: true,
+        verified: true,
+      },
+    }),
+    db.readinessSnapshot.findFirst({
+      where: { organizationId },
+      orderBy: { calculatedAt: "desc" },
+      select: { totalScore: true, tier: true },
     }),
   ]);
 
@@ -93,6 +125,20 @@ export async function getUmkmFullProfile(organizationId: string) {
     0
   );
   const totalMachines = machines.reduce((sum, m) => sum + m.quantity, 0);
+  const onTimeCount = onTimeOrders.filter((o) => o.onTimeDelivery).length;
+  const onTimePercent =
+    onTimeOrders.length > 0
+      ? Math.round((onTimeCount / onTimeOrders.length) * 100)
+      : null;
+  const reviewCount = reviews.length;
+  const avgRating =
+    reviewCount > 0
+      ? Number(
+          (
+            reviews.reduce((sum, r) => sum + r.rating, 0) / reviewCount
+          ).toFixed(1)
+        )
+      : null;
 
   return {
     organization,
@@ -108,12 +154,22 @@ export async function getUmkmFullProfile(organizationId: string) {
       };
     }),
     documents,
+    payoutAccount,
+    reputation: {
+      completedOrdersCount,
+      onTimePercent,
+      onTimeSampleSize: onTimeOrders.length,
+      reviewCount,
+      avgRating,
+      readinessTier: latestReadiness?.tier ?? null,
+      readinessScore: latestReadiness?.totalScore ?? null,
+    },
     stats: {
       totalCapacity,
       totalMachines,
       totalPortfolio: portfolio.length,
-      operatorCount: organization.operatorCount || 0,
-      shiftCount: organization.shiftCount || 1,
+      operatorCount: organization.operatorCount ?? 0,
+      shiftCount: organization.shiftCount ?? 0,
     },
     completeness,
   };

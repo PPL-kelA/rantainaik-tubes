@@ -105,6 +105,15 @@ export default async function UmkmQuotationFormPage({
     maxLotsPerUmkm: rfq.maxLotsPerUmkm,
     materialConsistencyRule: rfq.materialConsistencyRule,
     pricePolicy: rfq.pricePolicy,
+    defaultMaterialRef:
+      rfq.referenceStandard &&
+      typeof rfq.referenceStandard === "object" &&
+      typeof (rfq.referenceStandard as Record<string, unknown>)
+        .colorReference === "string"
+        ? String(
+            (rfq.referenceStandard as Record<string, unknown>).colorReference
+          )
+        : (rfq.items[0]?.fabricType ?? ""),
     quotationDeadline: rfq.quotationDeadline.toISOString(),
     targetDeliveryDate: rfq.targetDeliveryDate.toISOString(),
     targetLeadTimeDays,
@@ -127,7 +136,11 @@ export default async function UmkmQuotationFormPage({
       name: lot.name,
       qtyTotal: lot.qtyTotal,
       status: lot.status,
-      sizes: lot.sizes.map((s) => ({ size: s.size, quantity: s.quantity })),
+      sizes: lot.sizes.map((s) => ({
+        rfqItemId: s.rfqItemId,
+        size: s.size,
+        quantity: s.quantity,
+      })),
     })),
     requirements: rfq.requirements.map((req) => ({
       id: req.id,

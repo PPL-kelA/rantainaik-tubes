@@ -63,6 +63,14 @@ export async function openDisputeInDb(input: {
       throw new Error("Hanya pihak terkait order yang dapat membuka sengketa");
     }
 
+    if (
+      order.escrowStatus === "RELEASED" ||
+      order.escrowAccount.balance <= BigInt(0)
+    ) {
+      throw new Error(
+        "Sengketa tidak dapat dibuka karena seluruh dana escrow telah dirilis (saldo Rp0)."
+      );
+    }
     const isWithinClaimWindow =
       order.receivedAt !== null &&
       input.now <= addBusinessDays(order.receivedAt, input.claimWindowDays);
@@ -362,7 +370,7 @@ export async function decideDisputeInDb(input: {
       releasedAmount: payout,
       refundedAmount: refundAmount,
     };
-  });
+  }, { maxWait: 10000, timeout: 25000 });
 }
 
 export async function getOrderForDisputeEligibility(orderId: string) {
